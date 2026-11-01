@@ -38,6 +38,8 @@ with sync_playwright() as p:
     pg.locator(f'a[href="/{WS}/mawesi/horas/"]:visible').first.click()
     report = pg.locator("[data-mawesi=report]")
     expect(report).to_be_visible(timeout=15000)
+    # El reporte arranca el día 1 del mes: el día 1, "ayer" es del mes anterior y no se vería. Desde ayer, siempre.
+    pg.locator("input[name=from]").fill(ayer.isoformat())
     expect(pg.locator("[data-mawesi=report-table] tbody tr")).to_have_count(2, timeout=10000)
     checks["total_2h15"] = "2 h 15 min" in pg.locator("[data-mawesi=report-total]").inner_text()
     pg.screenshot(path=f"{OUT}/reporte.png")
