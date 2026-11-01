@@ -21,7 +21,7 @@ checks = {}
 
 
 def habil(d):
-    """El próximo día hábil desde d (sin fin de semana; los festivos los prueba el backend)."""
+    """El próximo día sin fin de semana desde d. Los festivos los saltea `dia_con_capacidad` con el calendario del backend."""
     while d.weekday() >= 5:
         d += dt.timedelta(days=1)
     return d
@@ -51,6 +51,15 @@ with sync_playwright() as p:
 
     try:
         grande = tarea("Carga grande", dia.isoformat(), dia.isoformat(), 10 * 60)
+        # Si `dia` es festivo (capacidad 0, p. ej. el lunes 2-11 visto un viernes), la celda nunca deja de pasarse:
+        # se corre la tarea al día siguiente hasta que el backend diga que hay capacidad.
+        for _ in range(10):
+            fila_me = [r for r in call("GET", f"/api/mawesi/workspaces/{WS}/workload/?from={dia}&to={dia}")["data"]["rows"]
+                       if r["member_id"] == me["id"]]
+            if fila_me and fila_me[0]["capacity"].get(dia.isoformat(), 0) > 0:
+                break
+            dia = habil(dia + dt.timedelta(days=1))
+            call("PATCH", f"{base}/issues/{grande['id']}/", {"start_date": dia.isoformat(), "target_date": dia.isoformat()})
         tarea("Sin fechas", None, None, 60)
         # Capacidad conocida: 8 h por día.
         call("PUT", f"/api/mawesi/workspaces/{WS}/workload/capacity/", {"member_id": me["id"], "hours_per_day": 8})
