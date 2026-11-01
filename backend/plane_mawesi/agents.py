@@ -31,6 +31,7 @@ from plane.db.models import (
     ProjectMember,
     ProjectUserProperty,
     User,
+    UserNotificationPreference,
     Workspace,
     WorkspaceMember,
 )
@@ -169,6 +170,14 @@ def _deactivate(email, ws):
     return True
 
 
+EMAIL_PREFS = ("property_change", "state_change", "comment", "mention", "issue_completed")
+
+
+def mute_email(user):
+    """Un empleado AI no lee correo (trabaja por la API): sin avisos por correo. Los avisos de la app siguen."""
+    UserNotificationPreference.objects.update_or_create(user=user, defaults={f: False for f in EMAIL_PREFS})
+
+
 def sync_agent(ws: Workspace, agent: Agent, rotate=False) -> Result:
     """Deja al empleado como dice `agent`. Un empleado con `active=False` se desactiva: sus tareas, horas y comentarios
     siguen a su nombre, pero ya no aparece para asignar y su token deja de funcionar."""
@@ -183,6 +192,7 @@ def sync_agent(ws: Workspace, agent: Agent, rotate=False) -> Result:
             defaults={"role": ROLE.MEMBER.value, "is_active": True, "company_role": agent.title})
         joined = _join_projects(user, ws, projects)
         token = _token(user, ws, rotate)
+        mute_email(user)
     # El avatar va fuera de la transacción: si falla MinIO, el empleado ya quedó creado y se reintenta solo eso.
     avatar = _avatar(user, agent.avatar) if agent.avatar else False
     return Result(email=agent.email, created=created, avatar=avatar, projects=joined, token=token)

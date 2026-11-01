@@ -184,6 +184,14 @@ antes que la de Plane con `AttachmentV2Endpoint` (hereda `IssueAttachmentV2Endpo
 vieja `…/issue-attachments/` (borra del almacenamiento para siempre) queda como en Plane. Contrato:
 `test_attachments.py::test_contrato_borrado_de_archivos_de_plane`.
 
+Quién sigue una tarea y recibe sus correos (`subscriptions.py`): Plane suscribe a cualquiera que haga algo en la tarea
+(`notification_task.notifications` hace `IssueSubscriber.objects.get_or_create(subscriber_id=actor_id)`, en celery,
+sin autor). Una señal `post_save` de `IssueSubscriber` saca en el momento esas suscripciones automáticas si la persona
+no es responsable, no creó la tarea, no fue mencionada y no comentó (sin contar comentarios copiados de ClickUp).
+"Suscribirme" a mano y los responsables tienen autor y no se tocan. Limpieza única de lo previo:
+`manage.py mawesi_prune_subscriptions --workspace <slug> [--apply]`. Los empleados AI (`agents.py`) quedan sin avisos
+por correo. Contrato: `test_subscriptions.py::test_contrato_plane_suscribe_al_que_actua_con_get_or_create`.
+
 Historial: escribimos filas `IssueActivity(field="worklog")` directamente. Los guests de un proyecto las verían en el
 historial core (hoy no hay guests).
 

@@ -13,13 +13,16 @@ class PlaneMawesiConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self):
-        from plane.db.models import IssueActivity
+        from plane.db.models import IssueActivity, IssueSubscriber
 
         from celery.signals import task_postrun, task_prerun
 
         from plane_mawesi.automations import on_activity, on_task_postrun, on_task_prerun
+        from plane_mawesi.subscriptions import on_subscriber_created
 
         # Reglas automáticas: se disparan con el historial de Plane (ver automations.py).
         post_save.connect(on_activity, sender=IssueActivity, dispatch_uid="mawesi-automations")
         task_prerun.connect(on_task_prerun, weak=False, dispatch_uid="mawesi-automations-prerun")
         task_postrun.connect(on_task_postrun, weak=False, dispatch_uid="mawesi-automations-postrun")
+        # Solo sigue una tarea (y le llegan sus correos) quien tiene que ver con ella (ver subscriptions.py).
+        post_save.connect(on_subscriber_created, sender=IssueSubscriber, dispatch_uid="mawesi-subscriptions")
