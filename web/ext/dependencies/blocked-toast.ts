@@ -10,6 +10,17 @@ import { TOAST_TYPE, setToast } from "../plane";
 
 const KINDS = new Set(["dependency_blocked", "dependency_cycle"]);
 let installed = false;
+let muted = 0;
+
+/** Calla el aviso mientras corre `fn` (p. ej. un cambio en grupo, que muestra su propio resumen). */
+export const withoutDependencyToast = async <T>(fn: () => Promise<T>): Promise<T> => {
+  muted++;
+  try {
+    return await fn();
+  } finally {
+    muted--;
+  }
+};
 
 export const installDependencyToast = (title: () => string) => {
   if (installed || typeof XMLHttpRequest === "undefined") return;
@@ -17,7 +28,7 @@ export const installDependencyToast = (title: () => string) => {
   const send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function patchedSend(this: XMLHttpRequest, ...args: Parameters<XMLHttpRequest["send"]>) {
     this.addEventListener("load", () => {
-      if (this.status !== 409 && this.status !== 400) return;
+      if (muted || (this.status !== 409 && this.status !== 400)) return;
       try {
         const body = typeof this.response === "string" ? JSON.parse(this.response) : this.response;
         if (body && KINDS.has(body.mawesi)) setToast({ type: TOAST_TYPE.ERROR, title: title(), message: body.error });

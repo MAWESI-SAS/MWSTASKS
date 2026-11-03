@@ -6,12 +6,14 @@
  * horas y cada campo propio como columna. Filtra por lista, busca, ordena y exporta CSV.
  * Admins y miembros editan en la celda (como en ClickUp): estado, prioridad, responsables, vencimiento y campos.
  * El cambio se ve al instante y se guarda por la API de Plane (o la de campos); si falla, vuelve atrás.
+ * Con las casillas de la izquierda se marcan varias tareas y se les cambia el estado juntas (`table/bulk.ts`).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
 import { ArrowDown, ArrowUp, Check, Download } from "lucide-react";
+import { withoutDependencyToast } from "../../dependencies/blocked-toast";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import {
@@ -23,6 +25,7 @@ import type { TIssuePriorities } from "../../plane";
 import type { TProperty, TValue } from "../../properties/service";
 import { LinkChip } from "../../properties/link-chip";
 import { propertyService } from "../../properties/service";
+import { runLimited } from "../../table/bulk";
 import { issueService, tableService } from "../../table/service";
 import type { TPropValue, TTableProperty, TTableRow } from "../../table/service";
 import { useProjectTypes } from "../../types/use-types";
@@ -34,6 +37,8 @@ const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2
 type SortKey = "id" | "name" | "state" | "priority" | "due" | "hours" | `p:${string}`;
 const PRIORITY_ORDER: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 };
 type TIssuePatch = Partial<Pick<TTableRow, "state_id" | "priority" | "assignee_ids" | "target_date">>;
+/** Pedidos a la vez en un cambio en grupo. */
+const BULK_LIMIT = 5;
 
 const ProjectTablePage = observer(function ProjectTablePage() {
   const t = useT();
@@ -50,6 +55,10 @@ const ProjectTablePage = observer(function ProjectTablePage() {
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
   const canEdit = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  // Otra lista u otro proyecto: la marca anterior ya no aplica.
+  useEffect(() => setSelected(new Set()), [workspaceSlug, projectId, moduleId, closed]);
 
   const { data, isLoading, mutate } = useSWR(
     workspaceSlug && projectId ? ["mawesi-table", workspaceSlug, projectId, moduleId, closed] : null,
@@ -130,6 +139,46 @@ const ProjectTablePage = observer(function ProjectTablePage() {
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
       return sort.desc ? -c : c;
     });
+
+  // Solo cuentan las marcadas que se ven (la búsqueda puede esconder alguna).
+  const picked = rows.filter((r) => selected.has(r.id));
+  const allPicked = rows.length > 0 && picked.length === rows.length;
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
+
+  /** Cambia el estado de las marcadas: todas al instante en pantalla; las que el servidor rechaza vuelven atrás y quedan marcadas. */
+  const bulkState = async (state_id: string) => {
+    const targets = picked.filter((r) => r.state_id !== state_id);
+    if (!targets.length) return setSelected(new Set());
+    const setRows = (patch: Map<string, string | null>) => (d: typeof data) =>
+      d && { ...d, rows: d.rows.map((x) => (patch.has(x.id) ? { ...x, state_id: patch.get(x.id) ?? null } : x)) };
+    await mutate(setRows(new Map(targets.map((r) => [r.id, state_id]))), { revalidate: false });
+    setBulk({ done: 0, total: targets.length });
+    const failed = await withoutDependencyToast(() =>
+      runLimited(targets, BULK_LIMIT, (r) => issueService.patchIssue(workspaceSlug, projectId, r.id, { state_id }), (done) => setBulk({ done, total: targets.length }))
+    );
+    setBulk(null);
+    const ok = targets.length - failed.length;
+    if (failed.length) {
+      await mutate(setRows(new Map(failed.map((r) => [r.id, r.state_id]))), { revalidate: false });
+      setSelected(new Set(failed.map((r) => r.id)));
+      setToast({
+        type: TOAST_TYPE.WARNING,
+        title: t("table.bulk_partial").replace("{ok}", String(ok)).replace("{fail}", String(failed.length)),
+      });
+    } else {
+      setSelected(new Set());
+      setToast({ type: TOAST_TYPE.SUCCESS, title: t("table.bulk_done").replace("{n}", String(ok)) });
+    }
+  };
+  // Con casillas, ID y Tarea se corren a la derecha (siguen fijas a la izquierda).
+  const idLeft = canEdit ? "left-10" : "left-0";
+  const taskLeft = canEdit ? "left-[8.5rem]" : "left-24";
 
   const head = (key: SortKey, label: string, className = "") => (
     <th className={`sticky top-0 z-10 bg-surface-1 px-3 py-2 text-left text-11 font-medium text-secondary ${className}`}>
@@ -238,8 +287,24 @@ const ProjectTablePage = observer(function ProjectTablePage() {
             <table className="w-full border-collapse text-13">
               <thead>
                 <tr className="border-b border-subtle">
-                  {head("id", "ID", "left-0 z-20 w-24 min-w-24")}
-                  {head("name", t("table.task"), "left-24 z-20 min-w-72 max-w-72 border-r border-subtle")}
+                  {canEdit && (
+                    <th className="sticky left-0 top-0 z-20 w-10 min-w-10 bg-surface-1 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        name="select-all"
+                        aria-label={t("table.select_all")}
+                        checked={allPicked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = picked.length > 0 && !allPicked;
+                        }}
+                        onChange={toggleAll}
+                        disabled={bulk !== null}
+                        data-mawesi="table-select-all"
+                      />
+                    </th>
+                  )}
+                  {head("id", "ID", `${idLeft} z-20 w-24 min-w-24`)}
+                  {head("name", t("table.task"), `${taskLeft} z-20 min-w-72 max-w-72 border-r border-subtle`)}
                   {head("state", t("table.state"))}
                   {head("priority", t("table.priority"))}
                   <th className="sticky top-0 z-10 bg-surface-1 px-3 py-2 text-left text-11 font-medium text-secondary">{t("table.assignees")}</th>
@@ -255,8 +320,21 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                   return (
                     <tr key={r.id} className="group border-b border-subtle hover:bg-layer-1" data-mawesi="table-row">
                       {/* ID y Tarea fijas a la izquierda: al editar columnas de la derecha se sigue viendo qué tarea es. */}
-                      <td className="sticky left-0 z-[5] w-24 min-w-24 whitespace-nowrap bg-surface-1 px-3 py-1.5 text-tertiary group-hover:bg-layer-1">{code}</td>
-                      <td className="sticky left-24 z-[5] min-w-72 max-w-72 border-r border-subtle bg-surface-1 px-3 py-1.5 group-hover:bg-layer-1">
+                      {canEdit && (
+                        <td className="sticky left-0 z-[5] w-10 min-w-10 bg-surface-1 px-3 py-1.5 group-hover:bg-layer-1">
+                          <input
+                            type="checkbox"
+                            name="select-row"
+                            aria-label={`${t("table.select_row")} ${code}`}
+                            checked={selected.has(r.id)}
+                            onChange={() => toggle(r.id)}
+                            disabled={bulk !== null}
+                            data-mawesi="table-select"
+                          />
+                        </td>
+                      )}
+                      <td className={`sticky ${idLeft} z-[5] w-24 min-w-24 whitespace-nowrap bg-surface-1 px-3 py-1.5 text-tertiary group-hover:bg-layer-1`}>{code}</td>
+                      <td className={`sticky ${taskLeft} z-[5] min-w-72 max-w-72 border-r border-subtle bg-surface-1 px-3 py-1.5 group-hover:bg-layer-1`}>
                         <Link to={`/${workspaceSlug}/browse/${code}/`} className="line-clamp-2 hover:underline">
                           {r.name}
                         </Link>
@@ -339,6 +417,36 @@ const ProjectTablePage = observer(function ProjectTablePage() {
             </table>
           )}
         </div>
+        {canEdit && picked.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-subtle bg-surface-1 px-3 py-2 shadow-sm" data-mawesi="table-bulk">
+            <span className="text-13 font-medium text-primary">{t("table.selected").replace("{n}", String(picked.length))}</span>
+            {bulk === null ? (
+              <>
+                <div className="h-8">
+                  <StateDropdown
+                    value={null}
+                    projectId={projectId}
+                    onChange={(state_id: string) => void bulkState(state_id)}
+                    showDefaultState={false}
+                    buttonVariant="border-with-text"
+                    button={
+                      <span className="flex h-8 items-center rounded-md border border-subtle px-3 text-13 text-primary hover:bg-layer-1" data-mawesi="table-bulk-state">
+                        {t("table.bulk_state")}
+                      </span>
+                    }
+                  />
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setSelected(new Set())} data-mawesi="table-bulk-clear">
+                  {t("table.bulk_clear")}
+                </Button>
+              </>
+            ) : (
+              <span className="text-13 text-secondary">
+                {t("table.bulk_running").replace("{done}", String(bulk.done)).replace("{n}", String(bulk.total))}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </>
   );
