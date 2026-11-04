@@ -52,9 +52,10 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   `settings/projects/[projectId]/layout`) para `…/settings/projects/:projectId/mawesi-campos`.
 - `ext/routes.ts` cuelga `…/projects/:projectId/mawesi-tabla` (vista Tabla) del layout de proyecto de Plane
   (`PROJECT_LAYOUT`), así `ProjectAuthWrapper` controla el acceso y carga estados y módulos.
-  Cambio de estado en grupo (casillas + barra, admins y miembros): Plane CE no tiene API de cambios en grupo (solo borrar
-  y archivar), así que `table/bulk.ts` manda un PATCH de Plane por tarea, 5 a la vez (historial, avisos, reglas y
-  dependencias como a mano). Las rechazadas vuelven atrás y quedan marcadas; el aviso de dependencias por tarea se calla
+  Cambios en grupo (casillas + barra, admins y miembros): estado, prioridad, agregar responsable y mover a lista. Plane CE
+  no tiene API de cambios en grupo (solo borrar y archivar), así que `table/bulk.ts` manda un pedido de Plane por tarea,
+  5 a la vez: PATCH de la tarea, y para la lista `POST …/issues/<id>/modules/` (`modules` + `removed_modules`: queda solo
+  en la nueva). Historial, avisos, reglas y dependencias como a mano. Las rechazadas vuelven atrás y quedan marcadas; el aviso de dependencias por tarea se calla
   (`withoutDependencyToast`) y sale un resumen. E2E `web/e2e/table.py`.
 - El aviso del cronómetro (`worklog/running-timer.tsx`) se monta en el envoltorio de `top-navigation-root`, fuera de
   `.mawesi-topbar` (que pinta todo en blanco).

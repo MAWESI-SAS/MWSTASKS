@@ -43,6 +43,7 @@ export { StateDropdown } from "@/components/dropdowns/state/dropdown";
 export { PriorityDropdown } from "@/components/dropdowns/priority";
 export { DateDropdown } from "@/components/dropdowns/date";
 export { IssueService } from "@/services/issue/issue.service";
+export { ModuleService } from "@/services/module.service";
 export { renderFormattedPayloadDate } from "@plane/utils";
 export { IssueActivityBlockComponent } from "@/components/issues/issue-detail/issue-activity/activity/actions";
 export { useProject } from "@/hooks/store/use-project";

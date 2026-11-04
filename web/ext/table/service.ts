@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { API_BASE_URL, APIService, IssueService } from "../plane";
+import { API_BASE_URL, APIService, IssueService, ModuleService } from "../plane";
 import type { TIssuePriorities } from "../plane";
 
 export type TPropValue = string | number | boolean | string[] | null;
@@ -51,3 +51,5 @@ export const tableService = new TableService();
 
 /** Cambios de la Tabla: por la API de Plane (historial, avisos y reglas igual que en el detalle). */
 export const issueService = new IssueService();
+/** Mover a otra lista: la API de Plane de listas de una tarea (agrega la nueva y saca las otras, con historial). */
+export const moduleService = new ModuleService();

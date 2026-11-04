@@ -6,7 +6,8 @@
  * horas y cada campo propio como columna. Filtra por lista, busca, ordena y exporta CSV.
  * Admins y miembros editan en la celda (como en ClickUp): estado, prioridad, responsables, vencimiento y campos.
  * El cambio se ve al instante y se guarda por la API de Plane (o la de campos); si falla, vuelve atrás.
- * Con las casillas de la izquierda se marcan varias tareas y se les cambia el estado juntas (`table/bulk.ts`).
+ * Con las casillas de la izquierda se marcan varias tareas y se les cambia juntas estado, prioridad, responsable o lista
+ * (`table/bulk.ts`).
  */
 import { useEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
@@ -26,7 +27,7 @@ import type { TProperty, TValue } from "../../properties/service";
 import { LinkChip } from "../../properties/link-chip";
 import { propertyService } from "../../properties/service";
 import { runLimited } from "../../table/bulk";
-import { issueService, tableService } from "../../table/service";
+import { issueService, moduleService, tableService } from "../../table/service";
 import type { TPropValue, TTableProperty, TTableRow } from "../../table/service";
 import { useProjectTypes } from "../../types/use-types";
 import { cell, downloadCSV } from "../../worklog/csv";
@@ -39,6 +40,7 @@ const PRIORITY_ORDER: Record<string, number> = { urgent: 4, high: 3, medium: 2, 
 type TIssuePatch = Partial<Pick<TTableRow, "state_id" | "priority" | "assignee_ids" | "target_date">>;
 /** Pedidos a la vez en un cambio en grupo. */
 const BULK_LIMIT = 5;
+const bulkButton = "flex h-8 items-center rounded-md border border-subtle px-3 text-13 text-primary hover:bg-layer-1";
 
 const ProjectTablePage = observer(function ProjectTablePage() {
   const t = useT();
@@ -151,21 +153,25 @@ const ProjectTablePage = observer(function ProjectTablePage() {
     });
   const toggleAll = () => setSelected(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
 
-  /** Cambia el estado de las marcadas: todas al instante en pantalla; las que el servidor rechaza vuelven atrás y quedan marcadas. */
-  const bulkState = async (state_id: string) => {
-    const targets = picked.filter((r) => r.state_id !== state_id);
+  /**
+   * Cambio en grupo: las marcadas que cambian (`targets`) se ven al instante con `next`; `save` guarda cada una.
+   * Las que el servidor rechaza vuelven a como estaban y quedan marcadas.
+   */
+  const bulkRun = async (targets: TTableRow[], next: (r: TTableRow) => Partial<TTableRow>, save: (r: TTableRow) => Promise<unknown>) => {
     if (!targets.length) return setSelected(new Set());
-    const setRows = (patch: Map<string, string | null>) => (d: typeof data) =>
-      d && { ...d, rows: d.rows.map((x) => (patch.has(x.id) ? { ...x, state_id: patch.get(x.id) ?? null } : x)) };
-    await mutate(setRows(new Map(targets.map((r) => [r.id, state_id]))), { revalidate: false });
+    const setRows = (list: TTableRow[], patch: (r: TTableRow) => Partial<TTableRow>) => {
+      const m = new Map(list.map((r) => [r.id, patch(r)]));
+      return (d: typeof data) => d && { ...d, rows: d.rows.map((x) => (m.has(x.id) ? { ...x, ...m.get(x.id) } : x)) };
+    };
+    await mutate(setRows(targets, next), { revalidate: false });
     setBulk({ done: 0, total: targets.length });
     const failed = await withoutDependencyToast(() =>
-      runLimited(targets, BULK_LIMIT, (r) => issueService.patchIssue(workspaceSlug, projectId, r.id, { state_id }), (done) => setBulk({ done, total: targets.length }))
+      runLimited(targets, BULK_LIMIT, save, (done) => setBulk({ done, total: targets.length }))
     );
     setBulk(null);
     const ok = targets.length - failed.length;
     if (failed.length) {
-      await mutate(setRows(new Map(failed.map((r) => [r.id, r.state_id]))), { revalidate: false });
+      await mutate(setRows(failed, (r) => r), { revalidate: false });
       setSelected(new Set(failed.map((r) => r.id)));
       setToast({
         type: TOAST_TYPE.WARNING,
@@ -176,6 +182,24 @@ const ProjectTablePage = observer(function ProjectTablePage() {
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("table.bulk_done").replace("{n}", String(ok)) });
     }
   };
+  const bulkPatch = (targets: TTableRow[], patch: (r: TTableRow) => TIssuePatch) =>
+    bulkRun(targets, patch, (r) => issueService.patchIssue(workspaceSlug, projectId, r.id, patch(r)));
+  const bulkState = (state_id: string) => bulkPatch(picked.filter((r) => r.state_id !== state_id), () => ({ state_id }));
+  const bulkPriority = (priority: TIssuePriorities) => bulkPatch(picked.filter((r) => r.priority !== priority), () => ({ priority }));
+  /** Suma la persona a los responsables de cada tarea (no saca a los que ya estaban). */
+  const bulkAssignee = (userId: string | null) =>
+    userId && bulkPatch(picked.filter((r) => !r.assignee_ids.includes(userId)), (r) => ({ assignee_ids: [...r.assignee_ids, userId] }));
+  /** Mueve a una lista: queda solo en esa (como mover en el árbol de ClickUp). */
+  const bulkList = (listId: string) =>
+    bulkRun(
+      picked.filter((r) => r.module_ids.length !== 1 || r.module_ids[0] !== listId),
+      () => ({ module_ids: [listId] }),
+      (r) =>
+        moduleService.addModulesToIssue(workspaceSlug, projectId, r.id, {
+          modules: r.module_ids.includes(listId) ? [] : [listId],
+          removed_modules: r.module_ids.filter((m) => m !== listId),
+        })
+    );
   // Con casillas, ID y Tarea se corren a la derecha (siguen fijas a la izquierda).
   const idLeft = canEdit ? "left-10" : "left-0";
   const taskLeft = canEdit ? "left-[8.5rem]" : "left-24";
@@ -429,16 +453,54 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                     onChange={(state_id: string) => void bulkState(state_id)}
                     showDefaultState={false}
                     buttonVariant="border-with-text"
-                    button={
-                      <span className="flex h-8 items-center rounded-md border border-subtle px-3 text-13 text-primary hover:bg-layer-1" data-mawesi="table-bulk-state">
-                        {t("table.bulk_state")}
-                      </span>
-                    }
+                    button={<span className={bulkButton} data-mawesi="table-bulk-state">{t("table.bulk_state")}</span>}
                   />
                 </div>
-                <Button type="button" variant="secondary" size="sm" onClick={() => setSelected(new Set())} data-mawesi="table-bulk-clear">
+                <div className="h-8">
+                  <PriorityDropdown
+                    value={null}
+                    onChange={(priority: TIssuePriorities) => void bulkPriority(priority)}
+                    buttonVariant="border-with-text"
+                    button={<span className={bulkButton} data-mawesi="table-bulk-priority">{t("table.bulk_priority")}</span>}
+                  />
+                </div>
+                <div className="h-8">
+                  <MemberDropdown
+                    projectId={projectId}
+                    value={null}
+                    multiple={false}
+                    onChange={(userId: string | null) => void bulkAssignee(userId)}
+                    buttonVariant="border-with-text"
+                    button={<span className={bulkButton} data-mawesi="table-bulk-assignee">{t("table.bulk_assignee")}</span>}
+                  />
+                </div>
+                <select
+                  name="bulk-list"
+                  aria-label={t("table.bulk_list")}
+                  className={`${selectClass} h-8`}
+                  value=""
+                  onChange={(e) => e.target.value && void bulkList(e.target.value)}
+                  data-mawesi="table-bulk-list"
+                >
+                  <option value="">{t("table.bulk_list")}</option>
+                  {tree.folders.map((f) => (
+                    <optgroup key={f.name} label={f.name}>
+                      {f.lists.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  {tree.loose.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className={bulkButton} onClick={() => setSelected(new Set())} data-mawesi="table-bulk-clear">
                   {t("table.bulk_clear")}
-                </Button>
+                </button>
               </>
             ) : (
               <span className="text-13 text-secondary">

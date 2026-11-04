@@ -1,5 +1,6 @@
 """E2E de editar desde la Tabla: estado, prioridad, vencimiento y un campo propio sin abrir la tarea; persiste al recargar.
-También el cambio de estado en grupo: se marcan 2 de 3 tareas con las casillas y solo esas cambian (con historial).
+También el cambio en grupo: se marcan 2 de 3 tareas con las casillas y solo esas cambian prioridad, responsable,
+lista y estado (con historial).
 
 Uso: RUN=<id> CHROME=<ruta-opcional> python3 web/e2e/table.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA).
@@ -81,37 +82,57 @@ with sync_playwright() as p:
     checks["persiste"] = target["name"] in row.locator("[data-mawesi=cell-state]").inner_text() \
         and row.locator(f'[data-mawesi=cell-prop-text][data-mawesi-field="{FIELD}"] input').input_value() == "Tecnoquímicas"
 
-    # 5. Cambio en grupo: marcar 2 de 3 tareas y cambiarles el estado desde la barra
+    # 5. Cambio en grupo: marcar 2 de 3 tareas y cambiarles prioridad, responsable, lista y estado desde la barra
     tag = f"Grupo tabla {int(time.time())}"
     group = [call("POST", f"{base}/issues/", {"name": f"{tag} {i}"})["data"] for i in range(3)]
     done = next(s for s in call("GET", f"{base}/states/")["data"] if s["group"] == "completed")
+    me = call("GET", "/api/users/me/")["data"]
+    lst = call("POST", f"{base}/modules/", {"name": f"E2E Grupo / Lista {tag[-6:]}"})["data"]
     pg.reload(wait_until="networkidle"); pg.wait_for_timeout(2500)  # la Tabla no vuelve a pedir sola
     pg.locator("input[name=search]").fill(tag)
     rows = pg.locator("[data-mawesi=table-row]", has_text=tag)
     expect(rows).to_have_count(3, timeout=10000)
-    checks["grupo_sin_barra"] = pg.locator("[data-mawesi=table-bulk]").count() == 0
-    pg.locator("[data-mawesi=table-select-all]").check()
-    checks["grupo_marcar_todas"] = "3" in pg.locator("[data-mawesi=table-bulk]").inner_text()
-    pg.locator("[data-mawesi=table-select-all]").uncheck()
-    for g in group[:2]:
-        pg.locator("[data-mawesi=table-row]", has_text=g["name"]).locator("[data-mawesi=table-select]").check()
     bar = pg.locator("[data-mawesi=table-bulk]")
+    checks["grupo_sin_barra"] = bar.count() == 0
+    pg.locator("[data-mawesi=table-select-all]").check()
+    checks["grupo_marcar_todas"] = "3" in bar.inner_text()
+    pg.locator("[data-mawesi=table-select-all]").uncheck()
+
+    def mark():
+        for g in group[:2]:
+            pg.locator("[data-mawesi=table-row]", has_text=g["name"]).locator("[data-mawesi=table-select]").check()
+
+    def menu(which, text):
+        mark()
+        bar.locator(f"[data-mawesi={which}]").click()
+        pg.keyboard.type(text)
+        pg.wait_for_timeout(500)
+        pg.keyboard.press("Enter")
+        expect(bar).to_have_count(0, timeout=15000)  # sin errores la marca se limpia
+
+    mark()
     checks["grupo_cuenta"] = "2" in bar.inner_text()
-    bar.locator("[data-mawesi=table-bulk-state]").click()
-    pg.keyboard.type(done["name"])
-    pg.wait_for_timeout(400)
-    pg.keyboard.press("Enter")
-    expect(bar).to_have_count(0, timeout=15000)  # sin errores la marca se limpia
+    pg.locator("[data-mawesi=table-select-all]").uncheck()
+    menu("table-bulk-priority", "High")
+    menu("table-bulk-assignee", me["display_name"])
+    mark()
+    bar.locator("[data-mawesi=table-bulk-list]").select_option(lst["id"])
+    expect(bar).to_have_count(0, timeout=15000)
+    menu("table-bulk-state", done["name"])
     pg.screenshot(path=f"{OUT}/table-bulk.png")
-    got = [call("GET", f"{base}/issues/{g['id']}/")["data"]["state_id"] for g in group]
-    checks["grupo_cambiadas"] = got[0] == done["id"] and got[1] == done["id"]
-    checks["grupo_no_marcada"] = got[2] == group[2]["state_id"]
+    got = [call("GET", f"{base}/issues/{g['id']}/")["data"] for g in group]
+    checks["grupo_estado"] = all(x["state_id"] == done["id"] for x in got[:2])
+    checks["grupo_prioridad"] = all(x["priority"] == "high" for x in got[:2])
+    checks["grupo_responsable"] = all(me["id"] in x["assignee_ids"] for x in got[:2])
+    checks["grupo_lista"] = all(x["module_ids"] == [lst["id"]] for x in got[:2])
+    checks["grupo_no_marcada"] = got[2]["state_id"] == group[2]["state_id"] and got[2]["priority"] == group[2]["priority"] \
+        and not got[2]["module_ids"] and me["id"] not in got[2]["assignee_ids"]
     for _ in range(10):
         hist = json.dumps(call("GET", f"{base}/issues/{group[0]['id']}/history/?activity_type=issue-property")["data"])
-        if '"field": "state"' in hist:
+        if all(f'"field": "{f}"' in hist for f in ("state", "priority", "assignees", "modules")):
             break
         time.sleep(1)
-    checks["grupo_historial"] = '"field": "state"' in hist
+    checks["grupo_historial"] = all(f'"field": "{f}"' in hist for f in ("state", "priority", "assignees", "modules"))
     b.close()
 print(checks)
 sys.exit(0 if all(checks.values()) else 1)
