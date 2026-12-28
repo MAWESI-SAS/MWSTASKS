@@ -99,6 +99,9 @@ def _user(agent):
     user.display_name = agent.email.split("@")[0]
     user.user_timezone = TIMEZONE
     user.is_active = True
+    # La cuenta la crea la administración con un correo propio. Sin esta marca, Plane apaga el token la primera vez
+    # que alguien entra a la cuenta con Microsoft.
+    user.is_email_verified = True
     user.save()
     return user, created
 

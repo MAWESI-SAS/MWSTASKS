@@ -62,7 +62,8 @@ with sync_playwright() as p:
     # Dentro de la lista, las migas no llevan a la página de módulos de Plane
     pg.wait_for_timeout(1500)
     checks["sin_miga_modulos"] = pg.locator("a[href$='/modules/']:visible, a[href$='/modules']:visible").count() == 0
-    checks["un_solo_separador"] = pg.locator("nav ol > li[role=presentation]:visible").count() == 1
+    # Plane dibuja el ">" del proyecto dentro de su miga: no tiene que quedar ninguno suelto por la miga oculta
+    checks["sin_separador_suelto"] = pg.locator("nav ol > li[role=presentation]:visible").count() == 0
     checks["sin_hueco_en_menu"] = pg.evaluate("""() => { const m = [...document.querySelectorAll('[data-mawesi=project-nav] a')]
       .filter(a => /\\/modules\\/?$/.test(a.getAttribute('href'))); return m.length > 0 && m.every(a => !a.parentElement.offsetHeight) }""")
     pg.screenshot(path=f"{OUT}/folders-migas.png", clip={"x": 250, "y": 40, "width": 900, "height": 50})

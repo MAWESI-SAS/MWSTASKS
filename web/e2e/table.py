@@ -40,11 +40,10 @@ with sync_playwright() as p:
     expect(row).to_have_count(1, timeout=10000)
 
     def choose(text):
-        """Selector abierto: escribe, baja a la primera opción (Plane no la marca sola) y la elige."""
-        pg.keyboard.type(text)
-        pg.wait_for_timeout(500)
-        pg.keyboard.press("ArrowDown")
-        pg.keyboard.press("Enter")
+        """Selector de Plane abierto: elige la opción con ese texto."""
+        option = pg.get_by_role("option", name=text).first
+        expect(option).to_be_visible(timeout=10000)
+        option.click()
 
     def pick(cell, text):
         row.locator(f"[data-mawesi={cell}] button").first.click()
