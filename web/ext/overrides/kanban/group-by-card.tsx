@@ -9,7 +9,7 @@
 import type { ComponentProps } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { Info } from "lucide-react";
+import { Info } from "../../ui/icons";
 import { HeaderGroupByCard as Upstream } from "@upstream/components/issues/issue-layouts/kanban/headers/group-by-card";
 import { useBoardConfig } from "../../board/use-board";
 import { useT } from "../../i18n";

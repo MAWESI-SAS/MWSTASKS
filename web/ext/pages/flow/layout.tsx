@@ -4,7 +4,7 @@
  */
 import { observer } from "mobx-react";
 import { Outlet, useParams } from "react-router";
-import { ChartArea } from "lucide-react";
+import { ChartArea } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { AppHeader, BreadcrumbLink, Breadcrumbs, ContentWrapper, Header, useProject } from "../../plane";
 

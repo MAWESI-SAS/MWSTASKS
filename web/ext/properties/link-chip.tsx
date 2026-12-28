@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useParams } from "react-router";
-import { Link2 } from "lucide-react";
+import { Link2 } from "../ui/icons";
 import { API_BASE_URL } from "../plane";
 
 export function hostOf(url: string): string | null {

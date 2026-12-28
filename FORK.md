@@ -125,6 +125,8 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   en "More" (como Vistas/Análisis) y cada usuario puede fijarlo. El label no existe en el i18n de Plane: se muestra tal cual.
 
 Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único).
+Íconos: **solo** de `web/ext/ui/icons.tsx` (dibujos de Lucide copiados). No importar `lucide-react`: la web de Plane v1.5 ya no
+lo trae.
 
 Trampa conocida (modales): el peek de Plane se cierra con cualquier clic fuera de él
 (`hooks/use-peek-overview-outside-click.tsx`) y los modales viven en un portal. Plane lo evita con banderas

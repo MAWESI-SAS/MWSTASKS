@@ -5,7 +5,7 @@
  * Botón ▶ / ■ del cronómetro dentro del panel de horas de una tarea.
  */
 import { useState } from "react";
-import { Play, Square } from "lucide-react";
+import { Play, Square } from "../ui/icons";
 import { useT } from "../i18n";
 import { TOAST_TYPE, setToast } from "../plane";
 import { refreshAfterStop, timerService, useElapsed, useTimer } from "./timer";

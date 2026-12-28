@@ -10,7 +10,7 @@ import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
-import { AlarmClock } from "lucide-react";
+import { AlarmClock } from "../../ui/icons";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import type { TKey } from "../../i18n";

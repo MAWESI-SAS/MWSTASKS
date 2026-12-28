@@ -7,7 +7,7 @@
  */
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { AlarmClock } from "lucide-react";
+import { AlarmClock } from "../ui/icons";
 import { useT } from "../i18n";
 import { Tooltip } from "../plane";
 import { STATUS_CLASS, dueText, slaText } from "./format";

@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
-import { Repeat } from "lucide-react";
+import { Repeat } from "../ui/icons";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
 import { Button, Input, TOAST_TYPE, setToast, useIssueDetail } from "../plane";

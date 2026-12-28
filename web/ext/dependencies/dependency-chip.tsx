@@ -8,7 +8,7 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
-import { CalendarClock, Lock } from "lucide-react";
+import { CalendarClock, Lock } from "../ui/icons";
 import { useT } from "../i18n";
 import { createBatcher } from "../lib/batcher";
 import { Tooltip } from "../plane";

@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "../ui/icons";
 import { useT } from "../i18n";
 import { ButtonAvatars, TOAST_TYPE, setToast, useMember } from "../plane";
 import { MawesiConfirm } from "../ui/confirm";

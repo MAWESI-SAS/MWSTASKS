@@ -5,7 +5,7 @@
  * En lugar de "Danos una estrella en GitHub" (de Plane): enlace al código fuente de MWSTASKS.
  * Cumple AGPL-3.0 §13 (ofrecer el código a quien usa el sistema por la red).
  */
-import { Code2 } from "lucide-react";
+import { Code2 } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { SOURCE_URL } from "../../brand/brand";
 

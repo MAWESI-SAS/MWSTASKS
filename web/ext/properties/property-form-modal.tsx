@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "../ui/icons";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
 import { Button, Input, TOAST_TYPE, setToast } from "../plane";

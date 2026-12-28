@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import { ChevronDown, Pencil } from "lucide-react";
+import { ChevronDown, Pencil } from "../ui/icons";
 import { useT } from "../i18n";
 import { useMember } from "../plane";
 import { Toggle } from "../ui/toggle";

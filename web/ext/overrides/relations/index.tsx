@@ -7,7 +7,7 @@
  * Lo que hacen está en el backend (plane_mawesi/dependencies.py). Su inverso se agrega a REVERSE_RELATIONS en
  * dependencies/register.ts.
  */
-import { ArrowLeftToLine, ArrowRightToLine, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ArrowLeftToLine, ArrowRightToLine, ChevronsLeft, ChevronsRight } from "../../ui/icons";
 import {
   ISSUE_RELATION_OPTIONS as PLANE_OPTIONS,
   useTimeLineRelationOptions as usePlaneOptions,

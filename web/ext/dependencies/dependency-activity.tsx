@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { observer } from "mobx-react";
-import { LockOpen } from "lucide-react";
+import { LockOpen } from "../ui/icons";
 import { useT } from "../i18n";
 import { IssueActivityBlockComponent, useIssueDetail } from "../plane";
 

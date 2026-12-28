@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "../ui/icons";
 import { useT } from "../i18n";
 import { Input, TOAST_TYPE, setToast, useIssueDetail } from "../plane";
 import { apiError } from "../lib/api-error";

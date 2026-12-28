@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { observer } from "mobx-react";
-import { Clock } from "lucide-react";
+import { Clock } from "../ui/icons";
 import { useT } from "../i18n";
 import { IssueActivityBlockComponent, useIssueDetail } from "../plane";
 import { formatMinutes } from "./format";

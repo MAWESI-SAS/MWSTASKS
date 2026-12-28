@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
-import { Download } from "lucide-react";
+import { Download } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Button, Input, useProject } from "../../plane";
 import { downloadCSV, summaryToCSV } from "../../worklog/csv";

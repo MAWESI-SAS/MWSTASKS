@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { Outlet } from "react-router";
-import { Clock } from "lucide-react";
+import { Clock } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { AppHeader, BreadcrumbLink, Breadcrumbs, ContentWrapper, Header } from "../../plane";
 

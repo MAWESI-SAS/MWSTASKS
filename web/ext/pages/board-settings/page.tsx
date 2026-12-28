@@ -12,7 +12,7 @@ import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR, { mutate as globalMutate } from "swr";
-import { ArrowDown, ArrowUp, SquareKanban, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, SquareKanban, Plus, Trash2 } from "../../ui/icons";
 import { CARD_COLORS, boardService } from "../../board/service";
 import type { TBoardConfig, TCardColor, TCardRule, TDependencyPolicy } from "../../board/service";
 import { boardKey } from "../../board/use-board";

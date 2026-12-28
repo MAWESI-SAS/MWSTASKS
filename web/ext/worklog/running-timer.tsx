@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { Square, Timer, X } from "lucide-react";
+import { Square, Timer, X } from "../ui/icons";
 import { useT } from "../i18n";
 import { TOAST_TYPE, setToast } from "../plane";
 import { MawesiConfirm } from "../ui/confirm";
