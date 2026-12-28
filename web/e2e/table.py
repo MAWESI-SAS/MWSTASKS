@@ -133,6 +133,47 @@ with sync_playwright() as p:
             break
         time.sleep(1)
     checks["grupo_historial"] = all(f'"field": "{f}"' in hist for f in ("state", "priority", "assignees", "modules"))
+
+    # 6. Con la Tabla abierta de antes, otra persona pone la tarea en una lista: al moverla queda solo en la elegida
+    old = call("POST", f"{base}/issues/", {"name": f"{tag} viejo"})["data"]
+    pg.reload(wait_until="networkidle"); pg.wait_for_timeout(2500)
+    pg.locator("input[name=search]").fill(f"{tag} viejo")
+    expect(rows).to_have_count(1, timeout=10000)
+    lst2 = call("POST", f"{base}/modules/", {"name": f"E2E Grupo / Otra {tag[-6:]}"})["data"]
+    call("POST", f"{base}/issues/{old['id']}/modules/", {"modules": [lst2["id"]], "removed_modules": []})
+    pg.locator("[data-mawesi=table-select-all]").check()
+    bar.locator("[data-mawesi=table-bulk-list]").select_option(lst["id"])
+    expect(bar).to_have_count(0, timeout=15000)
+    got = call("GET", f"{base}/issues/{old['id']}/")["data"]
+    checks["grupo_lee_lo_actual"] = got["module_ids"] == [lst["id"]]
+
+    # 7. Más de 20 tareas: pregunta antes; cancelar no cambia nada
+    many = [call("POST", f"{base}/issues/", {"name": f"Muchas {tag} {i}"})["data"] for i in range(21)]
+    pg.reload(wait_until="networkidle"); pg.wait_for_timeout(2500)
+    pg.locator("input[name=search]").fill(f"Muchas {tag}")
+    expect(rows).to_have_count(21, timeout=10000)
+    confirm = pg.locator("[data-mawesi=confirm]")
+
+    def bulk_priority():
+        bar.locator("[data-mawesi=table-bulk-priority]").click()
+        pg.keyboard.type("Urgent"); pg.wait_for_timeout(500); pg.keyboard.press("Enter")
+        expect(confirm).to_be_visible(timeout=5000)
+
+    count = lambda: sum(call("GET", f"{base}/issues/{m['id']}/")["data"]["priority"] == "urgent" for m in many)
+    pg.locator("[data-mawesi=table-select-all]").check()
+    bulk_priority()
+    checks["muchas_pregunta"] = "21" in confirm.inner_text()
+    pg.screenshot(path=f"{OUT}/table-bulk-confirm.png")
+    confirm.locator("button").first.click()
+    expect(confirm).to_have_count(0, timeout=5000)
+    checks["muchas_cancelar"] = count() == 0 and "21" in bar.inner_text()
+    bulk_priority()
+    pg.locator("[data-mawesi=confirm-ok]").click()
+    expect(bar).to_have_count(0, timeout=30000)
+    checks["muchas_confirmar"] = count() == 21
+    # Se borran: con tantas tareas en Backlog, los E2E que siguen no encuentran las suyas en la primera página
+    for m in many + [old]:
+        call("DELETE", f"{base}/issues/{m['id']}/")
     b.close()
 print(checks)
 sys.exit(0 if all(checks.values()) else 1)

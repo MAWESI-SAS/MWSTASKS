@@ -21,6 +21,7 @@ import {
 import { PRIORITIES, slaService } from "../../sla/service";
 import type { TSlaPolicy } from "../../sla/service";
 import { MawesiConfirm } from "../../ui/confirm";
+import { LoadError } from "../../ui/load-error";
 
 const DEFAULT: TSlaPolicy = {
   module_id: null,
@@ -57,7 +58,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
     revalidateOnFocus: false,
   });
   const tree = groupModules(moduleStore.getProjectModuleDetails(projectId) ?? []);
-  const { data: saved, mutate, isLoading } = useSWR(
+  const { data: saved, error: loadError, mutate } = useSWR(
     workspaceSlug && projectId ? ["mawesi-sla-policy", workspaceSlug, projectId] : null,
     () => slaService.policy(workspaceSlug, projectId),
     { revalidateOnFocus: false }
@@ -69,13 +70,17 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
-    if (!isLoading) setForm(saved ?? DEFAULT);
-  }, [saved, isLoading]);
+    if (saved !== undefined) setForm(saved ?? DEFAULT);
+  }, [saved]);
 
-  const disabled = !isAdmin || saving;
+  // `null` es "sin SLA"; `undefined`, que todavía no se leyó. Sin leerlo no se puede guardar: los valores por defecto
+  // pisarían los del proyecto.
+  const ready = saved !== undefined;
+  const disabled = !isAdmin || saving || !ready;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (disabled) return;
     setError(null);
     setSaving(true);
     try {
@@ -108,8 +113,10 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
         <div className="border-b border-subtle pb-4">
           <h3 className="font-heading text-18 font-semibold">{t("sla.settings_title")}</h3>
           <p className="text-13 text-secondary">{isAdmin ? t("sla.settings_help") : t("fields.only_admins")}</p>
-          {!isLoading && !saved && <p className="mt-1 text-13 text-warning-primary">{t("sla.off")}</p>}
+          {saved === null && <p className="mt-1 text-13 text-warning-primary">{t("sla.off")}</p>}
         </div>
+
+        {loadError && !ready && <LoadError onRetry={() => mutate()} />}
 
         <label className="block space-y-1">
           <span className="text-13 text-secondary">{t("sla.applies_to")}</span>
@@ -202,7 +209,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
         )}
         {isAdmin && (
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" size="lg" loading={saving} data-mawesi="sla-save">
+            <Button type="submit" variant="primary" size="lg" loading={saving} disabled={disabled} data-mawesi="sla-save">
               {saving ? t("worklog.saving") : t("worklog.save")}
             </Button>
             {saved && (

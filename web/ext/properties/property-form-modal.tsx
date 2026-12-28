@@ -26,7 +26,7 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
     if (!isOpen) return;
     setName(prop?.name ?? "");
     setType(prop?.type ?? "text");
-    setOptions(prop?.options.map((o) => ({ id: o.id, name: o.name })) ?? []);
+    setOptions(prop?.options.map((o) => ({ id: o.id, name: o.name, color: o.color })) ?? []);
     setError(null);
   }, [isOpen, prop]);
 

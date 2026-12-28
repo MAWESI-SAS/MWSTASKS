@@ -71,7 +71,18 @@ with sync_playwright() as p:
     checks["la_normal_sin_color"] = plain.locator("[data-mawesi=card-style]").count() == 0
     pg.screenshot(path=f"{OUT}/board-kanban.png")
 
-    # 3. Se deja todo como estaba
+    # 3. Si no se puede leer lo guardado, no se puede guardar (pisaría la configuración con el formulario vacío)
+    pg.route("**/board/", lambda r: r.fulfill(status=500, body="{}") if r.request.method == "GET" else r.continue_())
+    pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/mawesi-tablero/", wait_until="networkidle")
+    expect(form.locator("[data-mawesi=load-error]")).to_be_visible(timeout=15000)
+    checks["sin_leer_no_guarda"] = form.locator("[data-mawesi=board-save]").is_disabled()
+    pg.unroute("**/board/")
+    form.locator("[data-mawesi=load-retry]").click()
+    expect(form.locator("[data-mawesi=load-error]")).to_have_count(0, timeout=15000)
+    expect(form.locator("[data-mawesi=card-rule]")).to_have_count(1, timeout=10000)
+    checks["reintentar_carga_lo_guardado"] = form.locator("[data-mawesi=board-save]").is_enabled()
+
+    # 4. Se deja todo como estaba
     call("PUT", board, {"limits": {}, "card_rules": []})
     call("PATCH", f"{base}/user-properties/", {"display_filters": {"layout": "list", "group_by": "state", "order_by": "sort_order"}})
     b.close()

@@ -26,10 +26,11 @@ import type { TIssuePriorities } from "../../plane";
 import type { TProperty, TValue } from "../../properties/service";
 import { LinkChip } from "../../properties/link-chip";
 import { propertyService } from "../../properties/service";
-import { runLimited } from "../../table/bulk";
-import { issueService, moduleService, tableService } from "../../table/service";
+import { CONFIRM_ABOVE, runLimited } from "../../table/bulk";
+import { currentLinks, issueService, moduleService, tableService } from "../../table/service";
 import type { TPropValue, TTableProperty, TTableRow } from "../../table/service";
 import { useProjectTypes } from "../../types/use-types";
+import { MawesiConfirm } from "../../ui/confirm";
 import { cell, downloadCSV } from "../../worklog/csv";
 import { formatMinutes } from "../../worklog/format";
 
@@ -38,6 +39,8 @@ const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2
 type SortKey = "id" | "name" | "state" | "priority" | "due" | "hours" | `p:${string}`;
 const PRIORITY_ORDER: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 };
 type TIssuePatch = Partial<Pick<TTableRow, "state_id" | "priority" | "assignee_ids" | "target_date">>;
+/** Guarda una tarea de un cambio en grupo. Puede devolver cómo quedó en el servidor. */
+type TBulkSave = (r: TTableRow) => Promise<Partial<TTableRow> | void>;
 /** Pedidos a la vez en un cambio en grupo. */
 const BULK_LIMIT = 5;
 const bulkButton = "flex h-8 items-center rounded-md border border-subtle px-3 text-13 text-primary hover:bg-layer-1";
@@ -59,6 +62,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
   const canEdit = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [toConfirm, setToConfirm] = useState<{ total: number; run: () => Promise<void> } | null>(null);
   // Otra lista u otro proyecto: la marca anterior ya no aplica.
   useEffect(() => setSelected(new Set()), [workspaceSlug, projectId, moduleId, closed]);
 
@@ -155,20 +159,30 @@ const ProjectTablePage = observer(function ProjectTablePage() {
 
   /**
    * Cambio en grupo: las marcadas que cambian (`targets`) se ven al instante con `next`; `save` guarda cada una.
+   * Lo que devuelve `save` (si devuelve algo) es lo que quedó en el servidor y reemplaza a `next`.
    * Las que el servidor rechaza vuelven a como estaban y quedan marcadas.
    */
-  const bulkRun = async (targets: TTableRow[], next: (r: TTableRow) => Partial<TTableRow>, save: (r: TTableRow) => Promise<unknown>) => {
-    if (!targets.length) return setSelected(new Set());
+  const bulkApply = async (targets: TTableRow[], next: (r: TTableRow) => Partial<TTableRow>, save: TBulkSave) => {
     const setRows = (list: TTableRow[], patch: (r: TTableRow) => Partial<TTableRow>) => {
       const m = new Map(list.map((r) => [r.id, patch(r)]));
       return (d: typeof data) => d && { ...d, rows: d.rows.map((x) => (m.has(x.id) ? { ...x, ...m.get(x.id) } : x)) };
     };
     await mutate(setRows(targets, next), { revalidate: false });
     setBulk({ done: 0, total: targets.length });
+    const stored = new Map<string, Partial<TTableRow>>();
     const failed = await withoutDependencyToast(() =>
-      runLimited(targets, BULK_LIMIT, save, (done) => setBulk({ done, total: targets.length }))
+      runLimited(
+        targets,
+        BULK_LIMIT,
+        async (r) => {
+          const row = await save(r);
+          if (row) stored.set(r.id, row);
+        },
+        (done) => setBulk({ done, total: targets.length })
+      )
     );
     setBulk(null);
+    if (stored.size) await mutate(setRows(targets.filter((r) => stored.has(r.id)), (r) => stored.get(r.id) ?? {}), { revalidate: false });
     const ok = targets.length - failed.length;
     if (failed.length) {
       await mutate(setRows(failed, (r) => r), { revalidate: false });
@@ -182,23 +196,42 @@ const ProjectTablePage = observer(function ProjectTablePage() {
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("table.bulk_done").replace("{n}", String(ok)) });
     }
   };
-  const bulkPatch = (targets: TTableRow[], patch: (r: TTableRow) => TIssuePatch) =>
-    bulkRun(targets, patch, (r) => issueService.patchIssue(workspaceSlug, projectId, r.id, patch(r)));
-  const bulkState = (state_id: string) => bulkPatch(picked.filter((r) => r.state_id !== state_id), () => ({ state_id }));
-  const bulkPriority = (priority: TIssuePriorities) => bulkPatch(picked.filter((r) => r.priority !== priority), () => ({ priority }));
+  /** Con muchas tareas pide confirmación antes de tocar nada. */
+  const bulkRun = async (targets: TTableRow[], next: (r: TTableRow) => Partial<TTableRow>, save: TBulkSave) => {
+    if (!targets.length) return setSelected(new Set());
+    const run = () => bulkApply(targets, next, save);
+    if (targets.length > CONFIRM_ABOVE) return setToConfirm({ total: targets.length, run });
+    return run();
+  };
+  const bulkPatch = (targets: TTableRow[], patch: TIssuePatch) =>
+    bulkRun(targets, () => patch, async (r) => void (await issueService.patchIssue(workspaceSlug, projectId, r.id, patch)));
+  const bulkState = (state_id: string) => bulkPatch(picked.filter((r) => r.state_id !== state_id), { state_id });
+  const bulkPriority = (priority: TIssuePriorities) => bulkPatch(picked.filter((r) => r.priority !== priority), { priority });
   /** Suma la persona a los responsables de cada tarea (no saca a los que ya estaban). */
   const bulkAssignee = (userId: string | null) =>
-    userId && bulkPatch(picked.filter((r) => !r.assignee_ids.includes(userId)), (r) => ({ assignee_ids: [...r.assignee_ids, userId] }));
+    userId &&
+    bulkRun(
+      picked.filter((r) => !r.assignee_ids.includes(userId)),
+      (r) => ({ assignee_ids: [...r.assignee_ids, userId] }),
+      async (r) => {
+        const now = (await currentLinks(workspaceSlug, projectId, r.id)).assignee_ids;
+        const assignee_ids = now.includes(userId) ? now : [...now, userId];
+        if (assignee_ids !== now) await issueService.patchIssue(workspaceSlug, projectId, r.id, { assignee_ids });
+        return { assignee_ids };
+      }
+    );
   /** Mueve a una lista: queda solo en esa (como mover en el árbol de ClickUp). */
   const bulkList = (listId: string) =>
     bulkRun(
       picked.filter((r) => r.module_ids.length !== 1 || r.module_ids[0] !== listId),
       () => ({ module_ids: [listId] }),
-      (r) =>
-        moduleService.addModulesToIssue(workspaceSlug, projectId, r.id, {
-          modules: r.module_ids.includes(listId) ? [] : [listId],
-          removed_modules: r.module_ids.filter((m) => m !== listId),
-        })
+      async (r) => {
+        const now = (await currentLinks(workspaceSlug, projectId, r.id)).module_ids;
+        await moduleService.addModulesToIssue(workspaceSlug, projectId, r.id, {
+          modules: now.includes(listId) ? [] : [listId],
+          removed_modules: now.filter((m) => m !== listId),
+        });
+      }
     );
   // Con casillas, ID y Tarea se corren a la derecha (siguen fijas a la izquierda).
   const idLeft = canEdit ? "left-10" : "left-0";
@@ -510,6 +543,20 @@ const ProjectTablePage = observer(function ProjectTablePage() {
           </div>
         )}
       </div>
+      <MawesiConfirm
+        isOpen={toConfirm !== null}
+        onClose={() => setToConfirm(null)}
+        onConfirm={() => {
+          void toConfirm?.run();
+          setToConfirm(null);
+        }}
+        isSubmitting={false}
+        title={t("table.bulk_confirm_title").replace("{n}", String(toConfirm?.total ?? 0))}
+        body={t("table.bulk_confirm_body")}
+        confirmText={t("table.bulk_confirm")}
+        confirmingText={t("worklog.saving")}
+        cancelText={t("worklog.cancel")}
+      />
     </>
   );
 });

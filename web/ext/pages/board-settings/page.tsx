@@ -24,6 +24,7 @@ import {
   TOAST_TYPE, setToast, useLabel, useProjectState, useUserPermissions,
 } from "../../plane";
 import { PRIORITIES } from "../../sla/service";
+import { LoadError } from "../../ui/load-error";
 import { Toggle } from "../../ui/toggle";
 
 const DEPENDENCIES: TDependencyPolicy = { enforce: true, auto_unblock: true, reschedule: true };
@@ -60,7 +61,7 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
   );
   const states = stateStore.getProjectStates(projectId) ?? [];
   const labels = labelStore.getProjectLabels(projectId) ?? [];
-  const { data: saved, isLoading } = useSWR(workspaceSlug && projectId ? boardKey(workspaceSlug, projectId) : null, () =>
+  const { data: saved, error: loadError, mutate } = useSWR(workspaceSlug && projectId ? boardKey(workspaceSlug, projectId) : null, () =>
     boardService.config(workspaceSlug, projectId)
   );
   const [form, setForm] = useState<TBoardConfig>(EMPTY);
@@ -68,10 +69,12 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!isLoading) setForm(saved ?? EMPTY);
-  }, [saved, isLoading]);
+    if (saved) setForm(saved);
+  }, [saved]);
 
-  const disabled = !isAdmin || saving;
+  // Sin lo guardado a la vista no se puede guardar: el formulario vacío lo pisaría.
+  const ready = saved !== undefined;
+  const disabled = !isAdmin || saving || !ready;
   const limitOf = (id: string) => form.limits[id] ?? { wip_limit: null, definition_of_done: "" };
   const setLimit = (id: string, patch: Partial<TBoardConfig["limits"][string]>) =>
     setForm((f) => ({ ...f, limits: { ...f.limits, [id]: { ...limitOf(id), ...patch } } }));
@@ -90,6 +93,7 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (disabled) return;
     setError(null);
     setSaving(true);
     try {
@@ -111,6 +115,8 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
           <h3 className="font-heading text-18 font-semibold">{t("board.settings_title")}</h3>
           <p className="text-13 text-secondary">{isAdmin ? t("board.settings_help") : t("fields.only_admins")}</p>
         </div>
+
+        {loadError && !ready && <LoadError onRetry={() => mutate()} />}
 
         <section className="space-y-3">
           <div>
@@ -328,7 +334,7 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
           </p>
         )}
         {isAdmin && (
-          <Button type="submit" variant="primary" size="lg" loading={saving} data-mawesi="board-save">
+          <Button type="submit" variant="primary" size="lg" loading={saving} disabled={disabled} data-mawesi="board-save">
             {saving ? t("worklog.saving") : t("worklog.save")}
           </Button>
         )}

@@ -49,6 +49,16 @@ class TableService extends APIService {
 
 export const tableService = new TableService();
 
+/**
+ * Responsables y listas de una tarea en este momento. La Tabla puede llevar rato abierta y Plane reemplaza la lista
+ * entera: sumar sobre lo que se ve en pantalla borraría lo que otra persona agregó después.
+ */
+export const currentLinks = async (ws: string, projectId: string, issueId: string): Promise<Pick<TTableRow, "assignee_ids" | "module_ids">> => {
+  const [issue] = await issueService.retrieveIssues(ws, projectId, [issueId]);
+  if (!issue) throw new Error("La tarea ya no existe.");
+  return { assignee_ids: issue.assignee_ids ?? [], module_ids: issue.module_ids ?? [] };
+};
+
 /** Cambios de la Tabla: por la API de Plane (historial, avisos y reglas igual que en el detalle). */
 export const issueService = new IssueService();
 /** Mover a otra lista: la API de Plane de listas de una tarea (agrega la nueva y saca las otras, con historial). */
