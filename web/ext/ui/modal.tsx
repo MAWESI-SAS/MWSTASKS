@@ -2,19 +2,18 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Ventana modal de ext/. Igual a ModalCore de Plane, pero con `data-prevent-outside-click` en TODA la capa
+ * Ventana modal de ext/. Usa la misma librería que los diálogos de Plane, con `data-prevent-outside-click` en TODA la capa
  * (fondo + contenido). Motivo: el peek de Plane se cierra con cualquier clic fuera de él
  * (hooks/use-peek-overview-outside-click.tsx), y el modal vive en un portal fuera del peek. Plane evita eso
  * en sus modales con banderas de su store (isAnyModalOpen), que no podemos ampliar sin editar Plane;
  * su detector sí respeta `data-prevent-outside-click`.
  */
-import { Fragment } from "react";
-import type { ReactNode } from "react";
-import { Dialog, Transition } from "../plane";
+import type { KeyboardEvent, ReactNode } from "react";
+import { Dialog } from "../plane";
 
-/** Mismas clases que EModalWidth/EModalPosition de Plane (copiadas para no depender de ellas). */
 export const MODAL_WIDTH = { MD: "sm:max-w-md", LG: "sm:max-w-lg" } as const;
 const CENTER = "flex items-end sm:items-center justify-center p-4 min-h-full";
+const FADE = "transition-all duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0";
 
 type Props = {
   isOpen: boolean;
@@ -24,30 +23,27 @@ type Props = {
 };
 
 export function MawesiModal({ isOpen, onClose, children, width = MODAL_WIDTH.MD }: Props) {
+  // El peek también escucha Escape en el documento: si la tecla llega hasta ahí, se cierran los dos.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.stopPropagation();
+    onClose();
+  };
   return (
-    <Transition.Root show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-30" onClose={onClose} data-prevent-outside-click="">
-        <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
-          <div className="fixed inset-0 bg-backdrop transition-opacity" />
-        </Transition.Child>
-        <div className="fixed inset-0 z-30 overflow-y-auto">
+    <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal data-prevent-outside-click="">
+        <Dialog.Backdrop forceRender className={`fixed inset-0 z-30 bg-backdrop ${FADE}`} />
+        <Dialog.Viewport className="fixed inset-0 z-30 overflow-y-auto">
           <div className={CENTER}>
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              enterTo="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
-              leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-              leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            <Dialog.Popup
+              onKeyDown={onKeyDown}
+              className={`relative w-full rounded-lg bg-surface-1 text-left shadow-raised-200 outline-none data-starting-style:scale-95 data-ending-style:scale-95 ${FADE} ${width}`}
             >
-              <Dialog.Panel className={`relative w-full transform rounded-lg bg-surface-1 text-left shadow-raised-200 transition-all ${width}`}>
-                {children}
-              </Dialog.Panel>
-            </Transition.Child>
+              {children}
+            </Dialog.Popup>
           </div>
-        </div>
-      </Dialog>
-    </Transition.Root>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

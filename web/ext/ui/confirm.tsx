@@ -30,7 +30,7 @@ export function MawesiConfirm({ isOpen, onClose, onConfirm, title, body, confirm
           <Button type="button" variant="secondary" size="lg" onClick={onClose}>
             {cancelText}
           </Button>
-          <Button type="button" variant="error-fill" size="lg" onClick={onConfirm} loading={isSubmitting} data-mawesi="confirm-ok">
+          <Button type="button" variant="danger" size="lg" onClick={onConfirm} loading={isSubmitting} data-mawesi="confirm-ok">
             {isSubmitting ? confirmingText : confirmText}
           </Button>
         </div>

@@ -15,7 +15,7 @@ import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import type { TKey } from "../../i18n";
 import {
-  BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberDropdown, PageHead, SettingsContentWrapper,
+  BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberSelect, PageHead, SettingsContentWrapper,
   SettingsPageHeader, TextArea, TOAST_TYPE, setToast, useModule, useUser, useUserPermissions,
 } from "../../plane";
 import { PRIORITIES } from "../../sla/service";
@@ -216,12 +216,12 @@ const TemplatesSettingsPage = observer(function TemplatesSettingsPage() {
             </div>
             <div className="space-y-1">
               <span className="block text-13 text-secondary">{t("tpl.assignees")}</span>
-              <div className="h-8" data-mawesi="template-assignees">
-                <MemberDropdown
+              <div data-mawesi="template-assignees">
+                <MemberSelect
                   projectId={projectId}
                   value={draft.assignee_ids}
-                  onChange={(ids: string[]) => set({ assignee_ids: ids })}
-                  buttonVariant="border-with-text"
+                  onChange={(ids) => set({ assignee_ids: ids })}
+                  variant="select-lg"
                   placeholder={t("tpl.assignees")}
                   multiple
                 />

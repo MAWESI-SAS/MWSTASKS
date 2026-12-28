@@ -21,7 +21,7 @@ export const SlaChip = observer(function SlaChip({ projectId, issueId, version }
   const sla = useCardSla(workspaceSlug, projectId, issueId, version);
   if (!sla || sla.status === "met" || sla.status === "cancelled") return null;
   return (
-    <Tooltip tooltipHeading={t("sla.title")} tooltipContent={`${t("sla.due")}: ${dueText(sla.due_at)}`} renderByDefault={false}>
+    <Tooltip tooltipHeading={t("sla.title")} tooltipContent={`${t("sla.due")}: ${dueText(sla.due_at)}`}>
       <div
         data-mawesi="sla-chip"
         data-status={sla.status}

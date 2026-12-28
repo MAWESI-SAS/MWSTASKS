@@ -127,8 +127,7 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                 </select>
               </label>
               <div className="ml-auto">
-                <Button type="button" variant="secondary" size="lg" onClick={exportCSV} disabled={!rows.length} data-mawesi="report-export">
-                  <Download className="size-4" />
+                <Button type="button" variant="secondary" size="lg" prependIcon={<Download />} onClick={exportCSV} disabled={!rows.length} data-mawesi="report-export">
                   {t("report.export")}
                 </Button>
               </div>

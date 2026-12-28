@@ -15,7 +15,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import useSWR from "swr";
 import { ChevronRight, Folder, FolderOpen, FolderInput, LayoutTemplate, List, MoreHorizontal, Pencil, Plus, Trash2 } from "../ui/icons";
 import { useT } from "../i18n";
-import { CustomMenu, EUserPermissions, IconButton, SidebarNavItem, TOAST_TYPE, setToast, useModule, useProject, useUser, useUserPermissions } from "../plane";
+import { EUserPermissions, Icon, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, SidebarNavItem, TOAST_TYPE, setToast, useModule, useProject, useUser, useUserPermissions } from "../plane";
 import { ApplyTemplateDialog } from "../templates/apply-dialog";
 import type { TApplyTarget } from "../templates/apply-dialog";
 import { MawesiConfirm } from "../ui/confirm";
@@ -49,30 +49,26 @@ type TAction = { key: string; label: string; icon: typeof Plus; onClick: () => v
 
 /** Botón "⋯" que aparece al pasar el mouse por la fila (mismo patrón que el menú de proyectos de Plane). */
 function RowMenu({ actions, label, testId, trigger = MoreHorizontal }: { actions: TAction[]; label: string; testId: string; trigger?: typeof Plus }) {
-  const [active, setActive] = useState(false);
   if (actions.length === 0) return null;
   return (
-    <CustomMenu
-      customButton={
-        <IconButton variant="ghost" size="sm" icon={trigger} onClick={() => setActive(!active)} className="text-placeholder" data-mawesi={testId} />
-      }
-      className={`flex-shrink-0 ${active ? "opacity-100" : "pointer-events-none opacity-0 group-hover/tree-row:pointer-events-auto group-hover/tree-row:opacity-100"}`}
-      customButtonClassName="grid place-items-center"
-      placement="bottom-start"
-      ariaLabel={label}
-      useCaptureForOutsideClick
-      closeOnSelect
-      onMenuClose={() => setActive(false)}
-    >
-      {actions.map((a) => (
-        <CustomMenu.MenuItem key={a.key} onClick={a.onClick}>
-          <span className={`flex items-center gap-2 ${a.danger ? "text-danger-primary" : ""}`} data-mawesi={`tree-action-${a.key}`}>
-            <a.icon className="size-3.5" />
-            {a.label}
-          </span>
-        </CustomMenu.MenuItem>
-      ))}
-    </CustomMenu>
+    // Visible al pasar el mouse, con el foco del teclado o con el menú abierto.
+    <div className="pointer-events-none flex-shrink-0 opacity-0 focus-within:opacity-100 group-hover/tree-row:pointer-events-auto group-hover/tree-row:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100">
+      <Menu>
+        <MenuTrigger render={<IconButton variant="ghost" icon={trigger} aria-label={label} data-mawesi={testId} />} />
+        <MenuContent side="bottom" align="start">
+          {actions.map((a) => (
+            <MenuItem
+              key={a.key}
+              label={a.label}
+              icon={<Icon icon={a.icon} />}
+              variant={a.danger ? "danger" : "neutral"}
+              onClick={a.onClick}
+              data-mawesi={`tree-action-${a.key}`}
+            />
+          ))}
+        </MenuContent>
+      </Menu>
+    </div>
   );
 }
 

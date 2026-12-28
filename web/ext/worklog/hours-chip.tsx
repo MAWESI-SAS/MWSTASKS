@@ -30,7 +30,7 @@ export const HoursChip = observer(function HoursChip({ projectId, issueId, state
       ? formatMinutes(minutes)
       : `${t("estimate.completed")}: ${formatMinutes(minutes)} · ${t("estimate.original")}: ${formatMinutes(original)} · ${t("estimate.remaining")}: ${formatMinutes(estimate?.remaining_minutes ?? 0)}`;
   return (
-    <Tooltip tooltipHeading={t("worklog.title")} tooltipContent={tooltip} renderByDefault={false}>
+    <Tooltip tooltipHeading={t("worklog.title")} tooltipContent={tooltip}>
       <div
         data-mawesi="hours-chip"
         data-over={over ? "true" : undefined}

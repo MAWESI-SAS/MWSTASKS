@@ -25,6 +25,10 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)
     after = pg.evaluate("fetch('/api/users/me/').then(r => r.json()).then(u => u.cover_image_url)")
     checks["cover_cambiado"] = bool(after) and after != before
+    # Una portada guardada con el hash de otra versión se sigue viendo; un número que no existe da 404
+    old = pg.request.get(f"{BASE}/assets/image_3-AAAAAAAA.jpg")
+    checks["cover_de_otra_version"] = old.status == 200 and old.headers.get("content-type") == "image/jpeg"
+    checks["cover_inexistente_404"] = pg.request.get(f"{BASE}/assets/image_999-AAAAAAAA.jpg").status == 404
     pg.screenshot(path=f"{OUT}/profile-cover.png")
     b.close()
 print(checks)
