@@ -15,10 +15,11 @@ from plane.utils.host import base_host
 from plane_mawesi import services
 from plane_mawesi import templates as T
 from plane_mawesi.models import TaskTemplate
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
 
-DUPLICATE = Response({"error": "Ya existe una plantilla con ese nombre."}, status=status.HTTP_400_BAD_REQUEST)
-NOT_FOUND = Response({"error": "La plantilla no existe."}, status=status.HTTP_404_NOT_FOUND)
+DUPLICATE = fixed_error("Ya existe una plantilla con ese nombre.", status.HTTP_400_BAD_REQUEST)
+NOT_FOUND = fixed_error("La plantilla no existe.", status.HTTP_404_NOT_FOUND)
 
 
 def template_data(t):
@@ -40,12 +41,12 @@ def _bad(error):
 class TemplatesEndpoint(PlaneSessionAPIView):
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         return Response([template_data(t) for t in _templates(slug, project_id)])
 
     def post(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         fields, error = T.parse_template(request.data, slug, project_id)
         if error:
             return _bad(error)
@@ -54,7 +55,7 @@ class TemplatesEndpoint(PlaneSessionAPIView):
             with transaction.atomic():
                 t = TaskTemplate.objects.create(project=project, workspace_id=project.workspace_id, **fields)
         except IntegrityError:
-            return DUPLICATE
+            return DUPLICATE()
         return Response(template_data(t), status=status.HTTP_201_CREATED)
 
 
@@ -63,11 +64,11 @@ class TemplateDetailEndpoint(PlaneSessionAPIView):
         role = services.project_role(request.user, slug, project_id)
         t = _templates(slug, project_id).filter(pk=template_id).first()
         if role not in READ_ROLES:
-            return None, FORBIDDEN
+            return None, FORBIDDEN()
         if t is None:
-            return None, NOT_FOUND
+            return None, NOT_FOUND()
         if role != ROLE.ADMIN.value and t.created_by_id != request.user.id:
-            return None, FORBIDDEN
+            return None, FORBIDDEN()
         return t, None
 
     def patch(self, request, slug, project_id, template_id):
@@ -83,7 +84,7 @@ class TemplateDetailEndpoint(PlaneSessionAPIView):
             with transaction.atomic():
                 t.save()
         except IntegrityError:
-            return DUPLICATE
+            return DUPLICATE()
         return Response(template_data(t))
 
     def delete(self, request, slug, project_id, template_id):
@@ -99,10 +100,10 @@ class ApplyTemplateEndpoint(PlaneSessionAPIView):
 
     def post(self, request, slug, project_id, template_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         t = _templates(slug, project_id).filter(pk=template_id).first()
         if t is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         parent, name, module_id = None, None, request.data.get("module_id") or None
         if request.data.get("issue_id"):
             parent = T.issue_of(slug, project_id, request.data["issue_id"])

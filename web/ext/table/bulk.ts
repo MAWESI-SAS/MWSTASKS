@@ -7,6 +7,9 @@
  * Pocos pedidos a la vez para no saturar el servidor con selecciones grandes.
  */
 
+/** Con más tareas que estas se pide confirmación: no hay un botón para deshacer. */
+export const CONFIRM_ABOVE = 20;
+
 /** Corre `fn` sobre cada ítem con `limit` pedidos a la vez. Devuelve los ítems que fallaron. */
 export async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>, onProgress?: (done: number) => void): Promise<T[]> {
   const failed: T[] = [];

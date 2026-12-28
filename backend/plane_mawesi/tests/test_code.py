@@ -89,6 +89,20 @@ class TestSync:
         repo.refresh_from_db()
         assert "401" in repo.last_error and repo.last_synced_at is None
 
+    def test_un_repo_con_datos_raros_no_frena_a_los_demas(self, workspace, repo, create_user, mocker):
+        otro = CodeRepo.objects.create(workspace=workspace, provider="github", path="o/sano", created_by=create_user)
+        mocker.patch("plane_mawesi.code._get", side_effect=lambda url, *a: [{"sin": "sha"}] if "/o/r/commits" in url else [])
+        assert K.sync_all() == 0
+        repo.refresh_from_db(); otro.refresh_from_db()
+        assert "KeyError" in repo.last_error and repo.last_synced_at is None
+        assert otro.last_error == "" and otro.last_synced_at
+
+    def test_commit_sin_mensaje(self, repo, mocker):
+        commit = {"sha": "c0ffee00aa", "html_url": "https://github.com/o/r/commit/c0ffee00aa", "author": None,
+                  "commit": {"message": "", "author": {"name": "x"}, "committer": {"date": timezone.now().isoformat()}}}
+        mocker.patch("plane_mawesi.code._get", side_effect=[[commit], []])
+        assert [e.title for e in K.github_events(repo, timezone.now() - dt.timedelta(days=1))] == ["c0ffee00"]
+
     def test_azure_sin_token_avisa(self, workspace, create_user, monkeypatch):
         monkeypatch.delenv("MAWESI_AZURE_DEVOPS_TOKEN", raising=False)
         repo = CodeRepo.objects.create(workspace=workspace, provider="azure", path="org/p/r", created_by=create_user)

@@ -18,12 +18,12 @@ class BoardConfigEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         return Response(B.config(project_id))
 
     def put(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         project = Project.objects.filter(pk=project_id, workspace__slug=slug).first()
         if project is None:
             return Response({"error": "El proyecto no existe."}, status=status.HTTP_404_NOT_FOUND)

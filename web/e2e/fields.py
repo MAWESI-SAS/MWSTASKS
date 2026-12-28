@@ -8,6 +8,13 @@ from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT, RUN = "http://localhost:8088", sys.argv[1], os.environ.get("RUN", "1")
 WS = f"mawesi-qa-{RUN}"
+API = """async ([method, path, body]) => {
+  const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1]
+    || (await (await fetch('/auth/get-csrf-token/', {credentials: 'include'})).json()).csrf_token;
+  const r = await fetch(path, {method, credentials: 'include',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: body ? JSON.stringify(body) : undefined});
+  return {status: r.status, data: await r.json().catch(() => null)};
+}"""
 checks = {}
 FIELDS = [
     ("Story Points", "number", []),
@@ -25,6 +32,7 @@ with sync_playwright() as p:
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)
+    call = lambda *a: pg.evaluate(API, list(a) + [None] * (3 - len(a)))
     get = "async (p) => (await fetch(p, {credentials:'include'})).json()"
     pid = next(x["id"] for x in pg.evaluate(get, f"/api/workspaces/{WS}/projects/") if x["identifier"] == "CQA")
     iss = pg.evaluate(get, f"/api/workspaces/{WS}/projects/{pid}/issues/")
@@ -51,7 +59,11 @@ with sync_playwright() as p:
     expect(pg.locator("[data-mawesi=property-row]")).to_have_count(len(FIELDS), timeout=10000)
     checks["crear_campos"] = True
 
-    # 3) Editar Complexity: agregar XL
+    # 3) Editar Complexity: agregar XL (sin perder el color que ya tenían las opciones)
+    pbase = f"/api/mawesi/workspaces/{WS}/projects/{pid}/properties/"
+    comp = next(x for x in call("GET", pbase)["data"] if x["name"] == "Complexity")
+    call("PATCH", f"{pbase}{comp['id']}/", {"options": [{**o, "color": "#22c55e"} for o in comp["options"]]})
+    pg.reload(wait_until="networkidle"); pg.wait_for_timeout(1500)
     row = pg.locator("[data-mawesi=property-row]", has_text="Complexity")
     row.hover(); row.locator("[data-mawesi=property-edit]").click()
     checks["tipo_bloqueado_al_editar"] = modal.locator("select[name=type]").is_disabled()
@@ -60,6 +72,8 @@ with sync_playwright() as p:
     modal.locator("button[type=submit]").click()
     expect(row).to_contain_text("XL", timeout=10000)
     checks["editar_opciones"] = True
+    comp = next(x for x in call("GET", pbase)["data"] if x["name"] == "Complexity")
+    checks["editar_no_borra_el_color"] = [o["color"] for o in comp["options"]] == ["#22c55e"] * 3 + [""]
     pg.screenshot(path=f"{OUT}/campos-ajustes.png")
 
     # 4) Cargar valores en la tarea (vista de detalle)

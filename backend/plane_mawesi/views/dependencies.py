@@ -85,7 +85,7 @@ class DependencyStatusEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         ids = [i for i in request.GET.get("issue_ids", "").split(",") if i][:MAX_BATCH]
         if not ids:
             return Response({})

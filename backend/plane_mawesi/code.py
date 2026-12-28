@@ -30,6 +30,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from plane.db.models import Issue, IssueActivity, Project, State
+from plane.utils.exception_logger import log_exception
 
 from plane_mawesi import dependencies
 from plane_mawesi.models import CodeLink, CodeLinkKind, CodeProvider, CodeRepo
@@ -135,7 +136,8 @@ def github_events(repo: CodeRepo, since: dt.datetime):
     api = f"https://api.github.com/repos/{repo.path}"
     for c in _get(f"{api}/commits", headers, {"since": since.isoformat(), "per_page": MAX_COMMITS}):
         msg = c["commit"]["message"]
-        yield Event(kind=CodeLinkKind.COMMIT, external_id=c["sha"], url=c["html_url"], title=msg.splitlines()[0][:300],
+        yield Event(kind=CodeLinkKind.COMMIT, external_id=c["sha"], url=c["html_url"],
+                    title=msg.strip().splitlines()[0][:300] if msg.strip() else c["sha"][:8],
                     text=msg, author=(c.get("author") or {}).get("login") or c["commit"]["author"]["name"],
                     happened_at=_dt(c["commit"]["committer"]["date"]), can_close=True)
     for p in _get(f"{api}/pulls", headers, {"state": "all", "sort": "updated", "direction": "desc", "per_page": MAX_PRS}):
@@ -167,7 +169,7 @@ def azure_events(repo: CodeRepo, since: dt.datetime):
     for c in commits.get("value", []):
         msg = c.get("comment") or ""
         yield Event(kind=CodeLinkKind.COMMIT, external_id=c["commitId"], url=f"{web}/commit/{c['commitId']}",
-                    title=msg.splitlines()[0][:300] if msg else c["commitId"][:8], text=msg,
+                    title=msg.strip().splitlines()[0][:300] if msg.strip() else c["commitId"][:8], text=msg,
                     author=(c.get("author") or {}).get("name", ""), happened_at=_dt((c.get("committer") or c.get("author") or {}).get("date")),
                     can_close=True)
     prs = _get(f"{api}/pullrequests", headers, {"searchCriteria.status": "all", "$top": MAX_PRS, "api-version": "7.1"})
@@ -244,6 +246,10 @@ def sync_repo(repo: CodeRepo, now: Optional[dt.datetime] = None) -> int:
         new = apply_events(repo, FETCHERS[repo.provider](repo, since))
     except SyncError as e:
         CodeRepo.objects.filter(pk=repo.pk).update(last_error=str(e)[:500])
+        return 0
+    except Exception as e:  # un dato raro de un repo no puede frenar a los que siguen
+        log_exception(e)
+        CodeRepo.objects.filter(pk=repo.pk).update(last_error=f"Error inesperado al leer el repo ({type(e).__name__}).")
         return 0
     CodeRepo.objects.filter(pk=repo.pk).update(last_synced_at=now, last_error="", links_found=F("links_found") + new)
     return new

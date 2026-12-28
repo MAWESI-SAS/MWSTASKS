@@ -19,7 +19,7 @@ class ProjectFlowEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         try:
             days = int(request.GET.get("days", 30))
         except ValueError:

@@ -224,7 +224,9 @@ def unblock(pred_id, actor_id) -> int:
                 epoch=int(timezone.now().timestamp()),
             )
             if policy(succ.project_id).auto_unblock and succ.state and succ.state.name.strip().lower() in BLOCKED_NAMES:
-                todo = State.objects.filter(project_id=succ.project_id, group="unstarted").order_by("sequence").first()
+                # Sin columna del grupo "por hacer" (unstarted), vuelve al backlog: en "Blocked" nadie la retoma.
+                states = State.objects.filter(project_id=succ.project_id).order_by("sequence")
+                todo = states.filter(group="unstarted").first() or states.filter(group="backlog").first()
                 if todo:
                     _apply(succ, {"state_id": todo.id}, actor_id)
     return freed

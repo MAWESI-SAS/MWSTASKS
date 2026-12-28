@@ -12,9 +12,10 @@ from plane.db.models import Label, Project, State
 from plane_mawesi import automations as A
 from plane_mawesi import services
 from plane_mawesi.models import Automation, TaskTemplate
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
 
-NOT_FOUND = Response({"error": "La regla no existe."}, status=status.HTTP_404_NOT_FOUND)
+NOT_FOUND = fixed_error("La regla no existe.", status.HTTP_404_NOT_FOUND)
 
 
 def rule_data(r):
@@ -36,7 +37,7 @@ def _bad(error):
 class AutomationsEndpoint(PlaneSessionAPIView):
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         scope = {"workspace__slug": slug, "project_id": project_id}
         return Response({
             "rules": [rule_data(r) for r in _rules(slug, project_id)],
@@ -48,7 +49,7 @@ class AutomationsEndpoint(PlaneSessionAPIView):
 
     def post(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         fields, error = A.parse_rule(request.data, slug, project_id)
         if error:
             return _bad(error)
@@ -60,10 +61,10 @@ class AutomationsEndpoint(PlaneSessionAPIView):
 class AutomationDetailEndpoint(PlaneSessionAPIView):
     def patch(self, request, slug, project_id, rule_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         rule = _rules(slug, project_id).filter(pk=rule_id).first()
         if rule is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         fields, error = A.parse_rule({**rule_data(rule), **request.data}, slug, project_id)
         if error:
             return _bad(error)
@@ -74,6 +75,6 @@ class AutomationDetailEndpoint(PlaneSessionAPIView):
 
     def delete(self, request, slug, project_id, rule_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         _rules(slug, project_id).filter(pk=rule_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

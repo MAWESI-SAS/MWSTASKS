@@ -34,14 +34,14 @@ class CodeReposEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug):
         if not _is_ws_admin(request.user, slug):
-            return FORBIDDEN
+            return FORBIDDEN()
         repos = CodeRepo.objects.filter(workspace__slug=slug)
         tokens = {p: bool(os.environ.get(env)) for p, env in K.TOKEN_ENV.items()}
         return Response({"repos": [repo_data(r) for r in repos], "tokens": tokens, "sync_minutes": K.SYNC_MINUTES})
 
     def post(self, request, slug):
         if not _is_ws_admin(request.user, slug):
-            return FORBIDDEN
+            return FORBIDDEN()
         provider = request.data.get("provider")
         if provider not in CodeProvider.values:
             return Response({"error": "Elige GitHub o Azure Repos."}, status=status.HTTP_400_BAD_REQUEST)
@@ -67,7 +67,7 @@ class CodeRepoDetailEndpoint(PlaneSessionAPIView):
 
     def patch(self, request, slug, repo_id):
         if not _is_ws_admin(request.user, slug):
-            return FORBIDDEN
+            return FORBIDDEN()
         repo = self._repo(slug, repo_id)
         if repo is None:
             return Response({"error": "No existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -79,7 +79,7 @@ class CodeRepoDetailEndpoint(PlaneSessionAPIView):
 
     def delete(self, request, slug, repo_id):
         if not _is_ws_admin(request.user, slug):
-            return FORBIDDEN
+            return FORBIDDEN()
         # Soft delete en bloque (update): los enlaces quedan visibles en las tareas.
         CodeRepo.objects.filter(workspace__slug=slug, pk=repo_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -90,7 +90,7 @@ class CodeRepoSyncEndpoint(PlaneSessionAPIView):
 
     def post(self, request, slug, repo_id):
         if not _is_ws_admin(request.user, slug):
-            return FORBIDDEN
+            return FORBIDDEN()
         repo = CodeRepo.objects.filter(workspace__slug=slug, pk=repo_id).select_related("created_by").first()
         if repo is None:
             return Response({"error": "No existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -104,7 +104,7 @@ class IssueCodeLinksEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         links = CodeLink.objects.filter(workspace__slug=slug, project_id=project_id, issue_id=issue_id).select_related("repo")
         return Response([
             {"id": str(l.id), "kind": l.kind, "external_id": l.external_id, "url": l.url, "title": l.title, "author": l.author,

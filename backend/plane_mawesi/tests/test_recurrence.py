@@ -3,6 +3,7 @@
 import datetime as dt
 
 import pytest
+from django.utils import timezone
 
 from plane.db.models import Issue, IssueAssignee, IssueLabel, Label, Module, ModuleIssue, State
 
@@ -89,3 +90,30 @@ class TestRecurrence:
         assert rule.issue.target_date == D(2026, 11, 30) and rule.issue.created_by_id is None
         assert Issue.objects.filter(name="Backup mensual").count() == 2
         assert R.run_due(now_date=D(2026, 10, 31)) == 0
+
+    def test_una_regla_que_falla_no_frena_a_las_demas(self, workspace, project, mocker):
+        reglas = []
+        for name in ("Rota", "Sana"):
+            t = Issue.objects.create(name=name, project=project, workspace=workspace, target_date=D(2026, 10, 1))
+            reglas.append(Recurrence.objects.create(issue=t, frequency="monthly", trigger="schedule", project=project, workspace=workspace))
+        real = R.create_next
+
+        def create_next(rule, now_date=None):
+            if rule.pk == reglas[0].pk:
+                raise ValueError("dato roto")
+            return real(rule, now_date)
+
+        mocker.patch("plane_mawesi.recurrence.create_next", side_effect=create_next)
+        log = mocker.patch("plane_mawesi.recurrence.log_exception")
+        assert R.run_due(now_date=D(2026, 10, 1)) == 1
+        assert log.call_count == 1
+        assert Issue.objects.filter(name="Sana").count() == 2 and Issue.objects.filter(name="Rota").count() == 1
+
+    def test_si_la_madre_se_borro_la_siguiente_nace_sin_madre(self, workspace, project):
+        madre = Issue.objects.create(name="Madre", project=project, workspace=workspace)
+        hija = Issue.objects.create(name="Hija", project=project, workspace=workspace, parent=madre, target_date=D(2026, 10, 1))
+        rule = Recurrence.objects.create(issue=hija, frequency="monthly", trigger="schedule", project=project, workspace=workspace)
+        Issue.objects.filter(pk=madre.pk).update(deleted_at=timezone.now())
+        assert R.run_due(now_date=D(2026, 10, 1)) == 1
+        rule.refresh_from_db()
+        assert rule.issue_id != hija.id and rule.issue.parent_id is None

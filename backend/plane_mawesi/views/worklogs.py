@@ -14,9 +14,10 @@ from plane.db.models import ProjectMember
 
 from plane_mawesi import services
 from plane_mawesi.models import Worklog
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.serializers import WorklogSerializer
 
-FORBIDDEN = Response({"error": "No tienes permiso para esto."}, status=status.HTTP_403_FORBIDDEN)
+FORBIDDEN = fixed_error("No tienes permiso para esto.", status.HTTP_403_FORBIDDEN)
 WRITE_ROLES = (ROLE.ADMIN.value, ROLE.MEMBER.value)
 
 
@@ -33,14 +34,14 @@ class IssueWorklogsMixin:
 
     def get(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in WRITE_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         rows = Worklog.objects.filter(workspace__slug=slug, project_id=project_id, issue_id=issue_id)
         return Response(WorklogSerializer(rows, many=True).data, status=status.HTTP_200_OK)
 
     def post(self, request, slug, project_id, issue_id):
         role = services.project_role(request.user, slug, project_id)
         if role not in WRITE_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = services.get_issue(slug, project_id, issue_id)
         if issue is None:
             return Response({"error": "El work item no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -75,7 +76,7 @@ class WorklogDetailMixin:
         if worklog is None:
             return Response({"error": "El registro no existe."}, status=status.HTTP_404_NOT_FOUND)
         if not services.can_edit(request.user, role, worklog):
-            return FORBIDDEN
+            return FORBIDDEN()
         old_minutes = worklog.duration_minutes
         serializer = WorklogSerializer(worklog, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -95,7 +96,7 @@ class WorklogDetailMixin:
         if worklog is None:
             return Response({"error": "El registro no existe."}, status=status.HTTP_404_NOT_FOUND)
         if not services.can_edit(request.user, role, worklog):
-            return FORBIDDEN
+            return FORBIDDEN()
         with transaction.atomic():
             services.record_activity(
                 worklog=worklog, actor_id=request.user.id, verb="deleted", old_minutes=worklog.duration_minutes
@@ -109,7 +110,7 @@ class WorklogTotalsMixin:
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in WRITE_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         ids = [i for i in request.GET.get("issue_ids", "").split(",") if i][:500]
         return Response(services.totals_by_issue(slug, project_id, ids), status=status.HTTP_200_OK)
 
@@ -136,7 +137,7 @@ def _scoped_worklogs(request, slug):
     return rows
 
 
-BAD_DATES = Response({"error": "Fechas en formato AAAA-MM-DD."}, status=status.HTTP_400_BAD_REQUEST)
+BAD_DATES = fixed_error("Fechas en formato AAAA-MM-DD.", status.HTTP_400_BAD_REQUEST)
 
 
 class WorklogReportMixin:
@@ -149,7 +150,7 @@ class WorklogReportMixin:
         try:
             rows = _scoped_worklogs(request, slug)
         except ValueError:
-            return BAD_DATES
+            return BAD_DATES()
         data = list(
             rows.select_related(None)
             .values("id", "date", "duration_minutes", "description", "member_id", "project_id", "issue_id")
@@ -178,7 +179,7 @@ class WorklogSummaryMixin:
         try:
             rows = _scoped_worklogs(request, slug)
         except ValueError:
-            return BAD_DATES
+            return BAD_DATES()
         return Response(services.monthly_summary(rows, by), status=status.HTTP_200_OK)
 
 

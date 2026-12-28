@@ -9,6 +9,7 @@ import { Link, useParams } from "react-router";
 import { Square, Timer, X } from "lucide-react";
 import { useT } from "../i18n";
 import { TOAST_TYPE, setToast } from "../plane";
+import { MawesiConfirm } from "../ui/confirm";
 import { refreshAfterStop, timerService, useElapsed, useTimer } from "./timer";
 
 export const RunningTimer = () => {
@@ -17,6 +18,7 @@ export const RunningTimer = () => {
   const { timer } = useTimer(workspaceSlug);
   const elapsed = useElapsed(timer?.started_at);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   if (!timer) return null;
 
   const run = async (action: "stop" | "discard") => {
@@ -29,6 +31,7 @@ export const RunningTimer = () => {
       setToast({ type: TOAST_TYPE.ERROR, title: t("timer.error") });
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   };
 
@@ -50,9 +53,20 @@ export const RunningTimer = () => {
       <button type="button" disabled={busy} onClick={() => run("stop")} aria-label={t("timer.stop")} title={t("timer.stop")} className="rounded p-1 text-danger-primary hover:bg-layer-1 disabled:opacity-50">
         <Square className="h-3.5 w-3.5 fill-current" />
       </button>
-      <button type="button" disabled={busy} onClick={() => run("discard")} aria-label={t("timer.discard")} title={t("timer.discard")} className="rounded p-1 text-tertiary hover:bg-layer-1 disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={() => setConfirming(true)} aria-label={t("timer.discard")} title={t("timer.discard")} className="rounded p-1 text-tertiary hover:bg-layer-1 disabled:opacity-50" data-mawesi="timer-discard">
         <X className="h-3.5 w-3.5" />
       </button>
+      <MawesiConfirm
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => run("discard")}
+        isSubmitting={busy}
+        title={t("timer.discard_title")}
+        body={t("timer.discard_body").replace("{time}", elapsed).replace("{task}", code)}
+        confirmText={t("timer.discard")}
+        confirmingText={t("worklog.deleting")}
+        cancelText={t("worklog.cancel")}
+      />
     </div>
   );
 };

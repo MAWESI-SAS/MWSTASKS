@@ -32,7 +32,8 @@ def current(user, slug):
 
 
 def stop(timer, user):
-    """Pasa el cronómetro a horas. Más de 24 h se parte en registros de 24 h (el máximo por registro)."""
+    """Pasa el cronómetro a horas. Más de 24 h se parte en registros de 24 h (el máximo por registro).
+    Devuelve [] si otro pedido ya lo paró (doble clic, dos pestañas): las horas se guardan una sola vez."""
     minutes = max(1, round((timezone.now() - timer.started_at).total_seconds() / 60))
     try:
         tz = ZoneInfo(user.user_timezone or "UTC")
@@ -41,6 +42,9 @@ def stop(timer, user):
     day = timer.started_at.astimezone(tz).date()
     created = []
     with transaction.atomic():
+        # El que llega segundo espera acá y ya no lo encuentra.
+        if not Timer.objects.select_for_update().filter(pk=timer.pk).exists():
+            return created
         while minutes > 0:
             chunk = min(minutes, MAX_MINUTES_PER_ENTRY)
             worklog = Worklog.objects.create(
@@ -83,7 +87,7 @@ class StartTimerEndpoint(PlaneSessionAPIView):
 
     def post(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in WRITE_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = services.get_issue(slug, project_id, issue_id)
         if issue is None:
             return Response({"error": "El work item no existe."}, status=status.HTTP_404_NOT_FOUND)

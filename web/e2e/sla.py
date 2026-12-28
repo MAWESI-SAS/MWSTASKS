@@ -64,7 +64,17 @@ with sync_playwright() as p:
     checks["panel_tiempo_por_estado"] = panel.locator("[data-mawesi=sla-state]").count() >= 1
     pg.screenshot(path=f"{OUT}/sla-panel.png")
 
-    # 4. Apagar el SLA: el chip desaparece
+    # 4. Si no se puede leer lo guardado, no se puede guardar (pisaría el SLA con los valores por defecto)
+    pg.route("**/sla/", lambda r: r.fulfill(status=500, body="{}") if r.request.method == "GET" else r.continue_())
+    pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/mawesi-sla/", wait_until="networkidle")
+    expect(form.locator("[data-mawesi=load-error]")).to_be_visible(timeout=15000)
+    checks["sin_leer_no_guarda"] = form.locator("[data-mawesi=sla-save]").is_disabled()
+    pg.unroute("**/sla/")
+    form.locator("[data-mawesi=load-retry]").click()
+    expect(form.locator("[data-mawesi=sla-remove]")).to_be_visible(timeout=15000)
+    checks["reintentar_carga_lo_guardado"] = form.locator("input[name=hours-urgent]").input_value() == "40"
+
+    # 5. Apagar el SLA: el chip desaparece
     pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/mawesi-sla/", wait_until="networkidle"); pg.wait_for_timeout(1500)
     pg.locator("[data-mawesi=sla-remove]").click(); pg.locator("[data-mawesi=confirm-ok]").click()
     expect(pg.locator("[data-mawesi=confirm]")).to_have_count(0, timeout=10000)

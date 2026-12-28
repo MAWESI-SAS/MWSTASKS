@@ -18,7 +18,7 @@ LOOKUPS_PER_MINUTE = 30
 class FaviconEndpoint(PlaneSessionAPIView):
     def get(self, request, slug):
         if not WorkspaceMember.objects.filter(member=request.user, workspace__slug=slug, is_active=True).exists():
-            return FORBIDDEN
+            return FORBIDDEN()
         host = F.clean_host(request.GET.get("host", ""))
         if not host:
             return Response({"error": "Sitio inválido."}, status=status.HTTP_400_BAD_REQUEST)

@@ -13,11 +13,12 @@ from plane.app.views.base import BaseAPIView as PlaneSessionAPIView
 from plane_mawesi import properties as P
 from plane_mawesi import services
 from plane_mawesi.models import Property, PropertyValue
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.serializers import PropertySerializer
 
-FORBIDDEN = Response({"error": "No tienes permiso para esto."}, status=status.HTTP_403_FORBIDDEN)
+FORBIDDEN = fixed_error("No tienes permiso para esto.", status.HTTP_403_FORBIDDEN)
 READ_ROLES = (ROLE.ADMIN.value, ROLE.MEMBER.value)
-DUPLICATE = Response({"error": "Ya existe un campo con ese nombre en el proyecto."}, status=status.HTTP_400_BAD_REQUEST)
+DUPLICATE = fixed_error("Ya existe un campo con ese nombre en el proyecto.", status.HTTP_400_BAD_REQUEST)
 
 
 def _props(slug, project_id):
@@ -30,7 +31,7 @@ class PropertiesMixin:
     def get(self, request, slug, project_id):
         role = services.project_role(request.user, slug, project_id)
         if role not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         data = PropertySerializer(_props(slug, project_id), many=True).data
         if request.GET.get("include_removed") == "1" and role == ROLE.ADMIN.value:
             # Para la copia desde ClickUp: los campos que alguien borró o desactivó acá no se vuelven a crear.
@@ -42,7 +43,7 @@ class PropertiesMixin:
 
     def post(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         serializer = PropertySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         from plane.db.models import Project
@@ -55,7 +56,7 @@ class PropertiesMixin:
                 prop = serializer.save(project=project, workspace_id=project.workspace_id)
                 P.upsert_options(prop, request.data.get("options") or [])
         except IntegrityError:
-            return DUPLICATE
+            return DUPLICATE()
         prop = _props(slug, project_id).get(pk=prop.pk)
         return Response(PropertySerializer(prop).data, status=status.HTTP_201_CREATED)
 
@@ -65,7 +66,7 @@ class PropertyDetailMixin:
 
     def patch(self, request, slug, project_id, property_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         prop = _props(slug, project_id).filter(pk=property_id).first()
         if prop is None:
             return Response({"error": "El campo no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -77,12 +78,12 @@ class PropertyDetailMixin:
                 if "options" in request.data:
                     P.upsert_options(prop, request.data.get("options") or [])
         except IntegrityError:
-            return DUPLICATE
+            return DUPLICATE()
         return Response(PropertySerializer(_props(slug, project_id).get(pk=prop.pk)).data, status=status.HTTP_200_OK)
 
     def delete(self, request, slug, project_id, property_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         prop = _props(slug, project_id).filter(pk=property_id).first()
         if prop is None:
             return Response({"error": "El campo no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -95,7 +96,7 @@ class IssueValuesMixin:
 
     def get(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = services.get_issue(slug, project_id, issue_id)
         if issue is None:
             return Response({"error": "El work item no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -103,7 +104,7 @@ class IssueValuesMixin:
 
     def patch(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = services.get_issue(slug, project_id, issue_id)
         if issue is None:
             return Response({"error": "El work item no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -122,7 +123,7 @@ class ValuesBatchMixin:
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         ids = [i for i in request.GET.get("issue_ids", "").split(",") if i][:500]
         props = {str(p.id): (p, P.option_names(p)) for p in _props(slug, project_id)}
         out: dict = {}
