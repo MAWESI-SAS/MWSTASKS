@@ -5,7 +5,7 @@ lista y estado (con historial).
 Uso: RUN=<id> CHROME=<ruta-opcional> python3 web/e2e/table.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA).
 """
-import json, os, sys, time
+import json, os, re, sys, time
 from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT, RUN = "http://localhost:8088", sys.argv[1], os.environ.get("RUN", "1")
@@ -56,7 +56,7 @@ with sync_playwright() as p:
     pick("cell-priority", "Urg")
     # 2. Vencimiento: el día 15 del mes que muestra el calendario
     row.locator("[data-mawesi=cell-due] button").first.click()
-    pg.locator(".rdp-day:not(.rdp-day_outside) button, button.rdp-day_button, .rdp-day button").filter(has_text="15").first.click()
+    pg.locator("[role=gridcell]:not([data-outside]) button").filter(has_text=re.compile("^15$")).click()
     pg.wait_for_timeout(800)
     pg.keyboard.press("Escape")
     # 3. Campo propio de texto: se guarda con Enter
