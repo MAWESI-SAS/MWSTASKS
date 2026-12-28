@@ -11,9 +11,8 @@
   (`RateLimitHeadersMiddleware`), y el mismo registro (`APITokenLogMiddleware` guarda cada pedido con token, sin el
   token en claro).
 - Lo que el token no hace, aunque el dueño pueda (`DENIED`): manejar tokens (un token robado no puede crear otro ni
-  borrar el de reemplazo), cambiar el correo o las cuentas vinculadas (con el correo se pide una contraseña nueva y se
-  toma la cuenta), invitar gente (el invitado conserva el acceso cuando se revoca el token), crear webhooks (sacan datos
-  afuera), desactivar la cuenta y borrar un workspace. Eso queda solo para la web.
+  borrar el de reemplazo), cambiar el correo o las cuentas vinculadas, invitar gente, crear webhooks, desactivar la
+  cuenta y borrar un workspace. Eso queda solo para la web.
 - No se tocan `/api/instances/` (god-mode) ni `/api/public/` (páginas públicas). `/api/v1/` ya acepta el token: ahí solo
   se cambian las invitaciones, para que valga la misma lista `DENIED`.
 """
@@ -30,11 +29,12 @@ V1 = "api/v1/"
 SKIP = (V1, "api/instances/", "api/public/")
 
 # (métodos, ruta) que el token no puede usar; la ruta es `request.path` (con la barra inicial).
+# `invitations[/.]`: en `/api/v1/` el router de DRF atiende también `invitations.json`.
 DENIED = (
     ({"GET", "POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/users/api-tokens/")),
     ({"DELETE"}, re.compile(r"^/api/users/me/$")),
     ({"GET", "POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/users/me/(email|accounts)/")),
-    ({"POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/(v1/)?workspaces/[^/]+/(projects/[^/]+/)?invitations/")),
+    ({"POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/(v1/)?workspaces/[^/]+/(projects/[^/]+/)?invitations[/.]")),
     ({"POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/workspaces/[^/]+/webhooks/")),
     ({"DELETE"}, re.compile(r"^/api/workspaces/[^/]+/$")),
 )
@@ -96,7 +96,7 @@ def with_tokens(patterns, prefix=""):
         elif isinstance(p, URLPattern) and route.startswith("api/") and not route.startswith(SKIP) \
                 and accepts_session(p.callback):
             out.append(URLPattern(p.pattern, _with_token(p.callback), p.default_args, p.name))
-        elif isinstance(p, URLPattern) and route.startswith(V1) and "invitations/" in route:
+        elif isinstance(p, URLPattern) and route.startswith(V1) and "invitations" in route:
             out.append(URLPattern(p.pattern, _with_denied(p.callback), p.default_args, p.name))
         else:
             out.append(p)

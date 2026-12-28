@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Respuestas de error fijas. Cada pedido recibe un objeto nuevo.
 
-Antes eran constantes (`FORBIDDEN = Response(...)`). Los middlewares escriben cookies y headers sobre la respuesta, así
-que lo que recibía una persona (por ejemplo, la orden de borrar su cookie de sesión) le llegaba también a la siguiente.
+No sirven como constantes (`FORBIDDEN = Response(...)`): los middlewares escriben cookies y headers sobre la respuesta.
 """
 from rest_framework.response import Response
 

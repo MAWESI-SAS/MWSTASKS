@@ -115,7 +115,8 @@ class TestLoQueElTokenNoHace:
         assert create_user.email == correo
 
     @pytest.mark.parametrize("ruta", ["/api/workspaces/{ws}/invitations/", "/api/workspaces/{ws}/projects/{p}/invitations/",
-                                      "/api/v1/workspaces/{ws}/invitations/", "/api/v1/workspaces/{ws}/invitations"])
+                                      "/api/v1/workspaces/{ws}/invitations/", "/api/v1/workspaces/{ws}/invitations",
+                                      "/api/v1/workspaces/{ws}/invitations.json", "/api/v1/workspaces/{ws}/invitations.json/"])
     def test_no_invita(self, api_key_client, workspace, project, ruta):
         url = ruta.format(ws=workspace.slug, p=project.id)
         body = {"email": "otro@example.com", "role": 15, "emails": [{"email": "otro@example.com", "role": 15}]}
