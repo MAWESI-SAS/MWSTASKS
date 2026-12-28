@@ -243,6 +243,11 @@ CATALOG = {
                                           resp={"member_id": UUID, "hours_per_day": 6.0}),
     ("GET", W + "wiki/"): op("Buscar en la Wiki", "Páginas de todos los proyectos de quien llama. Ignora tildes.",
                              MEMBERS, query=[("q", "Texto a buscar.", False)]),
+    ("POST", W + "pages/convert/"): op(
+        "Convertir HTML al documento del editor", "No guarda nada: devuelve los tres formatos para mandarlos con PATCH "
+        "`…/pages/{page_id}/description/`. `mws page-write` hace los dos pasos.", "Admins y miembros del workspace.",
+        body={"description_html": "<h2>Título</h2><p>Texto</p>"},
+        resp={"description_html": "<h2>Título</h2><p>Texto</p>", "description_binary": "AQ…", "description_json": {"type": "doc"}}),
     ("GET", W + "favicon/"): op("Ícono de un sitio", "Ícono (favicon) del sitio de un link.", "Cualquier usuario.",
                                 query=[("host", "Dominio, p. ej. dev.azure.com.", True)]),
     ("GET", W + "code-repos/"): op("Repositorios de código", "", "Solo admins del workspace."),
@@ -340,9 +345,9 @@ PLANE = {
                                    "`mws page-write` o PATCH …/description/.",
                                    {"name": "Manual de soporte", "access": 0}),
     ("PATCH", WP + "pages/{page_id}/description/"): plane(
-        "Cambiar el contenido de una página", "Mandá `description_html` y `description_binary: \"\"` para que el "
-        "editor de la web lo rearme con el HTML nuevo.", {"description_html": "<h2>Título</h2><p>Texto</p>",
-                                                          "description_binary": ""}),
+        "Cambiar el contenido de una página", "Mandá los tres formatos que devuelve POST "
+        "`/api/mawesi/workspaces/{slug}/pages/convert/`: con el HTML solo, la web sigue mostrando el contenido anterior.",
+        {"description_html": "<h2>Título</h2><p>Texto</p>", "description_binary": "AQ…", "description_json": {"type": "doc"}}),
     ("GET", WP + "views/"): plane("Vistas guardadas del proyecto"),
     ("GET", "workspaces/{slug}/search/"): plane("Buscar en el workspace", "`search`: texto. Busca tareas, proyectos, "
                                                 "ciclos, listas y páginas."),

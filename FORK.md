@@ -69,6 +69,9 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (`registerWikiNav`; si no está fijado, Plane lo pone en "More").
   API `GET /api/mawesi/workspaces/<slug>/wiki/?q=` (`views/wiki.py`): Páginas de los proyectos donde la persona es
   admin o miembro, sin archivadas, privadas solo de su dueño; busca sin tildes con `translate()` de Postgres.
+- Escribir Páginas con un token: `POST /api/mawesi/workspaces/<slug>/pages/convert/` (`views/pages.py`) pasa el HTML
+  al documento del editor. Desde v1.5 el servidor `live` solo atiende a la API, con `LIVE_SERVER_SECRET_KEY`; la
+  dirección sale de `LIVE_BASE_URL` o, si falta, de `http://live:3000`. La usa `mws page-write` (CLI 1.1.0 o mayor).
 - SLA (`plane_mawesi/sla.py`, `views/sla.py`, tabla `mawesi_sla_policies`): una política por proyecto (plazo por
   prioridad en horas hábiles, horario, días, festivos de Colombia, lista opcional). Se configura en
   `…/settings/projects/:projectId/mawesi-sla` (ítem "SLA" junto a "Campos"). Chip en la tarjeta (envoltorio de

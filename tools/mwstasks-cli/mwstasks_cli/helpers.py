@@ -31,13 +31,12 @@ def attach(client, resolver, issue_ref, path, project_ref=None, slug=None):
 
 
 def write_page(client, resolver, project_ref, page_id, html, slug=None):
-    """Reemplaza el contenido de una Página, como el editor de la web: el servidor "live" de Plane convierte el HTML
-    al documento del editor (`description_binary`) y se guardan los tres formatos. Mandar solo el HTML no alcanza: la
+    """Reemplaza el contenido de una Página, como el editor de la web: MWSTASKS convierte el HTML al documento del
+    editor (`description_binary`) y se guardan los tres formatos. Mandar solo el HTML no alcanza: la
     web seguiría mostrando el documento anterior. Si alguien tiene la Página abierta, al guardar puede pisarlo."""
     slug = slug or resolver.workspace
     project_id = resolver.project_id(slug, project_ref)
-    _, _, doc = client.request("POST", "/live/convert-document/", body={"description_html": html, "variant": "document"},
-                               auth=False)
+    _, _, doc = client.request("POST", f"/api/mawesi/workspaces/{slug}/pages/convert/", body={"description_html": html})
     path = f"/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/description/"
     _, _, data = client.request("PATCH", path, body={"description_html": html, "description_binary": doc["description_binary"],
                                                      "description_json": doc["description_json"]})
