@@ -61,6 +61,14 @@ class TestDefinicion:
         assert [o["name"] for o in r.data["options"]] == ["Bajo", "Crítico"]
         assert low["id"] in [o["id"] for o in r.data["options"]] and high["id"] not in [o["id"] for o in r.data["options"]]
 
+    def test_renombrar_una_opcion_no_le_borra_el_color(self, make_prop, session_client, workspace, project):
+        p = make_prop("Risk", "select", [{"name": "Low", "color": "#22c55e"}])
+        url, low = purl(workspace, project, p["id"]), p["options"][0]["id"]
+        r = session_client.patch(url, {"options": [{"id": low, "name": "Bajo"}]}, format="json")
+        assert (r.data["options"][0]["name"], r.data["options"][0]["color"]) == ("Bajo", "#22c55e")
+        r = session_client.patch(url, {"options": [{"id": low, "name": "Bajo", "color": ""}]}, format="json")
+        assert r.data["options"][0]["color"] == ""  # mandarlo vacío sí lo quita
+
     def test_borrar_campo_lo_oculta(self, make_prop, session_client, workspace, project):
         p = make_prop("Temporal", "text")
         assert session_client.delete(purl(workspace, project, p["id"])).status_code == 204

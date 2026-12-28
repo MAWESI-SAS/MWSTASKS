@@ -9,6 +9,7 @@ from plane.db.models import Issue, IssueActivity
 
 from plane_mawesi.models import Timer, Worklog
 from plane_mawesi.tests.conftest import GUEST, MEMBER
+from plane_mawesi.views.timers import current, stop
 
 
 def start_url(ws, project, issue):
@@ -81,3 +82,12 @@ class TestCronometro:
         assert Timer.all_objects.filter(deleted_at__isnull=False).count() == 1
         r = c.post(start_url(workspace, project, issue), {}, format="json")
         assert r.status_code == 201 and r.data["timer"] is not None
+
+    def test_pararlo_dos_veces_guarda_las_horas_una_vez(self, member_factory, workspace, project, issue):
+        user, c = member_factory("ana@example.com", MEMBER)
+        c.post(start_url(workspace, project, issue), {}, format="json")
+        back_in_time(30)
+        leido_antes = current(user, workspace.slug)  # el segundo clic lo leyó antes de que el primero lo parara
+        assert len(stop(current(user, workspace.slug), user)) == 1
+        assert stop(leido_antes, user) == []
+        assert Worklog.objects.get().duration_minutes == 30

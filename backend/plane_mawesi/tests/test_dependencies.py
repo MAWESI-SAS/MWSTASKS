@@ -103,6 +103,15 @@ class TestReglas:
         assert b.state_id == states["todo"].id
         assert IssueActivity.objects.filter(issue=b, field=D.FIELD, verb="unblocked").count() == 1
 
+    def test_desbloqueo_sin_columna_por_hacer_vuelve_al_backlog(self, project, states, create_user):
+        State.objects.filter(pk=states["todo"].pk).delete()
+        a = task(project, "A", states["done"])
+        b = task(project, "B", states["blocked"])
+        depends(b, a)
+        assert D.unblock(a.id, create_user.id) == 1
+        b.refresh_from_db()
+        assert b.state_id == states["backlog"].id
+
 
 @pytest.mark.django_db
 class TestApi:

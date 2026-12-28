@@ -11,8 +11,11 @@
   (`RateLimitHeadersMiddleware`), y el mismo registro (`APITokenLogMiddleware` guarda cada pedido con token, sin el
   token en claro).
 - Lo que el token no hace, aunque el dueño pueda (`DENIED`): manejar tokens (un token robado no puede crear otro ni
-  borrar el de reemplazo), desactivar la cuenta y borrar un workspace. Eso queda solo para la web.
-- No se tocan `/api/v1/` (ya acepta el token), `/api/instances/` (god-mode) ni `/api/public/` (páginas públicas).
+  borrar el de reemplazo), cambiar el correo o las cuentas vinculadas (con el correo se pide una contraseña nueva y se
+  toma la cuenta), invitar gente (el invitado conserva el acceso cuando se revoca el token), crear webhooks (sacan datos
+  afuera), desactivar la cuenta y borrar un workspace. Eso queda solo para la web.
+- No se tocan `/api/instances/` (god-mode) ni `/api/public/` (páginas públicas). `/api/v1/` ya acepta el token: ahí solo
+  se cambian las invitaciones, para que valga la misma lista `DENIED`.
 """
 import re
 
@@ -23,12 +26,16 @@ from rest_framework.exceptions import PermissionDenied
 from plane.api.middleware.api_authentication import APIKeyAuthentication
 from plane.api.rate_limit import ApiKeyRateThrottle
 
-SKIP = ("api/v1/", "api/instances/", "api/public/")
+V1 = "api/v1/"
+SKIP = (V1, "api/instances/", "api/public/")
 
 # (métodos, ruta) que el token no puede usar; la ruta es `request.path` (con la barra inicial).
 DENIED = (
     ({"GET", "POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/users/api-tokens/")),
     ({"DELETE"}, re.compile(r"^/api/users/me/$")),
+    ({"GET", "POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/users/me/(email|accounts)/")),
+    ({"POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/(v1/)?workspaces/[^/]+/(projects/[^/]+/)?invitations/")),
+    ({"POST", "PATCH", "PUT", "DELETE"}, re.compile(r"^/api/workspaces/[^/]+/webhooks/")),
     ({"DELETE"}, re.compile(r"^/api/workspaces/[^/]+/$")),
 )
 DENIED_MESSAGE = "Esto no se puede hacer con un token. Hacelo desde la web."
@@ -66,13 +73,22 @@ def _with_token(callback):
     return cls.as_view(**{**callback.view_initkwargs, **extra})
 
 
+def _with_denied(callback):
+    """Una vista de `/api/v1/` igual que antes, pero con la lista `DENIED`."""
+    cls = _view_class(callback)
+    extra = {"authentication_classes": [TokenAuthentication]}
+    if hasattr(callback, "actions"):
+        return cls.as_view(callback.actions, **{**callback.initkwargs, **extra})
+    return cls.as_view(**{**callback.view_initkwargs, **extra})
+
+
 def with_tokens(patterns, prefix=""):
     """Copia de `patterns` donde cada ruta de la web que acepta sesión acepta también el token."""
     out = []
     for p in patterns:
         route = prefix + str(p.pattern)
         if isinstance(p, URLResolver):
-            if route.startswith(SKIP):
+            if route.startswith(SKIP) and not route.startswith(V1):
                 out.append(p)
             else:
                 out.append(URLResolver(p.pattern, with_tokens(p.url_patterns, route), p.default_kwargs,
@@ -80,6 +96,8 @@ def with_tokens(patterns, prefix=""):
         elif isinstance(p, URLPattern) and route.startswith("api/") and not route.startswith(SKIP) \
                 and accepts_session(p.callback):
             out.append(URLPattern(p.pattern, _with_token(p.callback), p.default_args, p.name))
+        elif isinstance(p, URLPattern) and route.startswith(V1) and "invitations/" in route:
+            out.append(URLPattern(p.pattern, _with_denied(p.callback), p.default_args, p.name))
         else:
             out.append(p)
     return out

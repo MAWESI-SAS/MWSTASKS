@@ -125,7 +125,7 @@ proyecto → Tablero → Dependencias (todo prendido por defecto):
 - **Frenar:** una tarea no pasa a "en curso" ni a "terminada" mientras lo que espera siga abierto (web y API; responde
   409 con el motivo). No frena a las integraciones de un admin del workspace con API key por `/api/v1/` (la copia desde ClickUp); por `/api/…` el token se trata como la web.
 - **Soltar al desbloquearse:** al resolverse lo último que esperaba, queda en el historial y, si estaba en "Blocked",
-  pasa a la primera columna por hacer (con el aviso de Plane).
+  pasa a la primera columna por hacer (con el aviso de Plane). Si el proyecto no tiene una, vuelve al backlog.
 - **Correr fechas:** si una tarea se atrasa, sus dependientes se corren lo justo para no chocar (todas sus predecesoras
   cuentan; nunca se adelantan). La cadena sigue sola.
 - No se pueden crear círculos. La tarjeta muestra "Bloqueada (n)" o "Fechas" si choca.

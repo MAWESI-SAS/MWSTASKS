@@ -9,9 +9,10 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from plane.api.rate_limit import ApiKeyRateThrottle
-from plane.db.models import APIToken, Project, Workspace
+from plane.db.models import APIToken, Project, Workspace, WorkspaceMemberInvite
 
 from plane_mawesi.tests.conftest import GUEST, MEMBER
+from plane_mawesi.tokens import DENIED_MESSAGE
 
 
 def client_for(user, **token_fields):
@@ -103,6 +104,37 @@ class TestLoQueElTokenNoHace:
         create_user.refresh_from_db()
         assert create_user.is_active and Workspace.objects.filter(pk=workspace.pk).exists()
         assert api_key_client.get("/api/users/me/").status_code == 200  # leer el perfil sí
+
+    def test_no_toma_la_cuenta(self, api_key_client, create_user):
+        correo = create_user.email
+        assert api_key_client.post("/api/users/me/email/generate-code/", {"email": "otro@example.com"}, format="json").status_code == 403
+        for url in ("/api/users/me/email/", "/api/users/me/email"):  # con y sin la barra final (ver slashes.py)
+            assert api_key_client.patch(url, {"email": "otro@example.com", "code": "x"}, format="json").status_code == 403
+        assert api_key_client.get("/api/users/me/accounts/").status_code == 403
+        create_user.refresh_from_db()
+        assert create_user.email == correo
+
+    @pytest.mark.parametrize("ruta", ["/api/workspaces/{ws}/invitations/", "/api/workspaces/{ws}/projects/{p}/invitations/",
+                                      "/api/v1/workspaces/{ws}/invitations/", "/api/v1/workspaces/{ws}/invitations"])
+    def test_no_invita(self, api_key_client, workspace, project, ruta):
+        url = ruta.format(ws=workspace.slug, p=project.id)
+        body = {"email": "otro@example.com", "role": 15, "emails": [{"email": "otro@example.com", "role": 15}]}
+        r = api_key_client.post(url, body, format="json")
+        assert r.status_code == 403 and r.json()["detail"] == DENIED_MESSAGE
+        assert not WorkspaceMemberInvite.objects.exists()
+
+    def test_leer_las_invitaciones_si(self, api_key_client, workspace):
+        for url in (f"/api/workspaces/{workspace.slug}/invitations/", f"/api/v1/workspaces/{workspace.slug}/invitations/"):
+            assert api_key_client.get(url).status_code == 200
+
+    def test_no_crea_webhooks(self, api_key_client, workspace):
+        r = api_key_client.post(f"/api/workspaces/{workspace.slug}/webhooks/", {"url": "https://example.com/x"}, format="json")
+        assert r.status_code == 403 and r.json()["detail"] == DENIED_MESSAGE
+
+    def test_con_la_sesion_si_invita(self, session_client, workspace):
+        r = session_client.post(f"/api/workspaces/{workspace.slug}/invitations/",
+                                {"emails": [{"email": "nueva@example.com", "role": 15}]}, format="json")
+        assert r.status_code == 200 and WorkspaceMemberInvite.objects.filter(email="nueva@example.com").exists()
 
     def test_mismo_cupo_por_minuto_que_api_v1(self, api_key_client, workspace, monkeypatch):
         monkeypatch.setattr(ApiKeyRateThrottle, "rate", "3/minute")

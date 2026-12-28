@@ -50,6 +50,9 @@ El token no tiene permisos propios. En cada pedido, MWSTASKS mira **quién es el
 Esto queda solo para la web, aunque el dueño pueda hacerlo. Así un token robado no puede quedarse con la cuenta:
 
 - Crear, ver o borrar tokens (`/api/users/api-tokens/`).
+- Cambiar el correo (`/api/users/me/email/`) o ver y tocar las cuentas vinculadas (`/api/users/me/accounts/`).
+- Invitar gente al workspace o a un proyecto, o cambiar y borrar invitaciones (`…/invitations/`, también en `/api/v1/`). Verlas sí.
+- Crear, cambiar o borrar webhooks (`/api/workspaces/{slug}/webhooks/`). Verlos sí.
 - Desactivar la cuenta (`DELETE /api/users/me/`).
 - Borrar un workspace (`DELETE /api/workspaces/{slug}/`).
 

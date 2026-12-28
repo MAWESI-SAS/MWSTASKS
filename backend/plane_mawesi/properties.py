@@ -207,10 +207,12 @@ def upsert_options(prop: Property, options: list) -> None:
         if not name:
             continue
         oid = str(o.get("id") or "")
-        color = str(o.get("color", ""))[:20]
+        color = str(o.get("color") or "")[:20]
         order = o.get("sort_order", (i + 1) * 1000)
         if oid in existing:
             opt = existing[oid]
+            if "color" not in o:  # quien no lo manda no lo quiere borrar
+                color = opt.color
             opt.name, opt.color, opt.sort_order = name, color, order
             opt.save(update_fields=["name", "color", "sort_order", "updated_at", "updated_by"])
         else:

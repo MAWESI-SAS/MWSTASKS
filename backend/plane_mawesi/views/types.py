@@ -10,10 +10,11 @@ from rest_framework.response import Response
 
 from plane_mawesi import services
 from plane_mawesi import types as T
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
 
 MAX_BATCH = 500
-NOT_FOUND = Response({"error": "No existe."}, status=status.HTTP_404_NOT_FOUND)
+NOT_FOUND = fixed_error("No existe.", status.HTTP_404_NOT_FOUND)
 
 
 def _bad(e):
@@ -34,15 +35,15 @@ class TypesMixin:
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         return Response(T.serialize(project_id))
 
     def post(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         project = _project(slug, project_id)
         if project is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         try:
             t = T.save(project, request.data, request.user)
         except T.InvalidType as e:
@@ -53,10 +54,10 @@ class TypesMixin:
 class TypeDetailMixin:
     def patch(self, request, slug, project_id, type_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         project, link = _project(slug, project_id), T.get_type(project_id, type_id)
         if project is None or link is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         try:
             T.save(project, request.data, request.user, link.issue_type)
         except T.InvalidType as e:
@@ -65,10 +66,10 @@ class TypeDetailMixin:
 
     def delete(self, request, slug, project_id, type_id):
         if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-            return FORBIDDEN
+            return FORBIDDEN()
         project, link = _project(slug, project_id), T.get_type(project_id, type_id)
         if project is None or link is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         T.remove(project, link.issue_type)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -81,16 +82,16 @@ class IssueTypeMixin:
 
     def get(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = self._issue(slug, project_id, issue_id)
-        return Response(_issue_row(issue)) if issue else NOT_FOUND
+        return Response(_issue_row(issue)) if issue else NOT_FOUND()
 
     def put(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = self._issue(slug, project_id, issue_id)
         if issue is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         try:
             T.set_issue_type(issue, request.data.get("type_id"), request.user.id)
         except T.InvalidType as e:
@@ -103,7 +104,7 @@ class IssueTypesBatchMixin:
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         ids = [i for i in request.GET.get("issue_ids", "").split(",") if i][:MAX_BATCH]
         if not ids:
             return Response({})

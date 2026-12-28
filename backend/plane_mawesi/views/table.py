@@ -28,7 +28,7 @@ class ProjectTableEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         qs = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id)
         if request.GET.get("closed") != "1":
             qs = qs.exclude(state__group__in=CLOSED_GROUPS)

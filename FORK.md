@@ -165,7 +165,7 @@ Login con Microsoft (`plane_mawesi/auth/`): `MicrosoftOAuthProvider` hereda `pla
 Token personal en toda la API (`tokens.py`): `with_tokens()` copia `plane.urls.urlpatterns` (recorre los `URLResolver`) y
 vuelve a crear con `as_view(**initkwargs)` cada vista de `/api/…` y `/api/mawesi/…` que acepta sesión, con
 `authentication_classes = [TokenAuthentication, …las de Plane]` y `throttle_classes += ApiKeyRateThrottle`. No toca
-`/api/v1/`, `/api/instances/` ni `/api/public/`. Usa `plane.api.middleware.api_authentication.APIKeyAuthentication`
+`/api/instances/` ni `/api/public/`; de `/api/v1/` solo las rutas `invitations/` (para aplicarles `DENIED`). Usa `plane.api.middleware.api_authentication.APIKeyAuthentication`
 (`get_api_token`, `validate_api_token`), `plane.api.rate_limit.ApiKeyRateThrottle` (deja `X-RateLimit-*` en
 `request.META`; `RateLimitHeadersMiddleware` los pasa a la respuesta) y que las bases de `plane.app.views.base` usen
 `BaseSessionAuthentication`. El control de dependencias trata un PATCH con token por `/api/…` como la web (solo
@@ -175,6 +175,9 @@ Rutas sin barra final (`slashes.py`, `SlashlessApiMiddleware`, insertado justo a
 en `MIDDLEWARE`): en `/api/…`, si la ruta sin `/` no existe y con `/` sí, se atiende con `/` sin el 301 de APPEND_SLASH (la
 fábrica de paquetes de AI_EMPLOYEES arma las rutas sin la barra y no sigue redirecciones con el token). Lo que niega el
 token (`tokens.DENIED`) mira la ruta ya con la barra. Prueba: `test_slashes.py`.
+
+Fallas de Celery en el log (`worker_log.py`): señales `task_failure` y `task_retry`, conectadas en `apps.py`. Escribe en el
+logger `plane.worker` porque el `LOGGING` de Plane apaga los que no nombra (`disable_existing_loggers`). Prueba: `test_worker_log.py`.
 
 Documentación de la API (`apidocs.py`, `views/apidocs.py`): drf-spectacular de la imagen de Plane (Plane lo apaga con
 `ENABLE_DRF_SPECTACULAR`; nosotros lo sumamos a `INSTALLED_APPS` y usamos settings propios). "Quién" sale del decorador

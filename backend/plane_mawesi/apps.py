@@ -15,14 +15,18 @@ class PlaneMawesiConfig(AppConfig):
     def ready(self):
         from plane.db.models import IssueActivity, IssueSubscriber
 
-        from celery.signals import task_postrun, task_prerun
+        from celery.signals import task_failure, task_postrun, task_prerun, task_retry
 
         from plane_mawesi.automations import on_activity, on_task_postrun, on_task_prerun
         from plane_mawesi.subscriptions import on_subscriber_created
+        from plane_mawesi.worker_log import on_task_failure, on_task_retry
 
         # Reglas automáticas: se disparan con el historial de Plane (ver automations.py).
         post_save.connect(on_activity, sender=IssueActivity, dispatch_uid="mawesi-automations")
         task_prerun.connect(on_task_prerun, weak=False, dispatch_uid="mawesi-automations-prerun")
         task_postrun.connect(on_task_postrun, weak=False, dispatch_uid="mawesi-automations-postrun")
+        # Las fallas de las tareas de Celery quedan en el log del worker (ver worker_log.py).
+        task_failure.connect(on_task_failure, weak=False, dispatch_uid="mawesi-worker-failure")
+        task_retry.connect(on_task_retry, weak=False, dispatch_uid="mawesi-worker-retry")
         # Solo sigue una tarea (y le llegan sus correos) quien tiene que ver con ella (ver subscriptions.py).
         post_save.connect(on_subscriber_created, sender=IssueSubscriber, dispatch_uid="mawesi-subscriptions")

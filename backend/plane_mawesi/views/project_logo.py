@@ -24,9 +24,10 @@ from plane.settings.storage import S3Storage
 from plane.utils.exception_logger import log_exception
 
 from plane_mawesi import services
+from plane_mawesi.responses import fixed_error
 
-FORBIDDEN = Response({"error": "Solo un administrador del proyecto puede cambiar el logo."}, status=status.HTTP_403_FORBIDDEN)
-NOT_FOUND = Response({"error": "El proyecto no existe."}, status=status.HTTP_404_NOT_FOUND)
+FORBIDDEN = fixed_error("Solo un administrador del proyecto puede cambiar el logo.", status.HTTP_403_FORBIDDEN)
+NOT_FOUND = fixed_error("El proyecto no existe.", status.HTTP_404_NOT_FOUND)
 # La web la achica a 256px antes de subir; este tope es para quien llame la API directo.
 MAX_BYTES = 512 * 1024
 # Se mira el contenido, no la extensión ni el Content-Type que manda el navegador. Sin SVG: puede llevar scripts.
@@ -48,9 +49,9 @@ def sniff(head: bytes):
 
 def _project(request, slug, project_id):
     if services.project_role(request.user, slug, project_id) != ROLE.ADMIN.value:
-        return None, FORBIDDEN
+        return None, FORBIDDEN()
     project = Project.objects.filter(workspace__slug=slug, pk=project_id).select_related("workspace").first()
-    return project, (None if project else NOT_FOUND)
+    return project, (None if project else NOT_FOUND())
 
 
 def _retire(project, asset_id):

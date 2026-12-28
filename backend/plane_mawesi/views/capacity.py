@@ -19,7 +19,7 @@ class CycleListEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         today = _today()
         cycles, current = [], None
         for c in Cycle.objects.filter(workspace__slug=slug, project_id=project_id, archived_at__isnull=True).select_related("project").order_by("-start_date"):
@@ -40,7 +40,7 @@ class CycleCapacityEndpoint(PlaneSessionAPIView):
 
     def get(self, request, slug, project_id, cycle_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         cycle = self._cycle(slug, project_id, cycle_id)
         if cycle is None:
             return Response({"error": "El ciclo no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -52,7 +52,7 @@ class CycleCapacityEndpoint(PlaneSessionAPIView):
     def put(self, request, slug, project_id, cycle_id):
         role = services.project_role(request.user, slug, project_id)
         if role not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         cycle = self._cycle(slug, project_id, cycle_id)
         if cycle is None:
             return Response({"error": "El ciclo no existe."}, status=status.HTTP_404_NOT_FOUND)
@@ -60,6 +60,6 @@ class CycleCapacityEndpoint(PlaneSessionAPIView):
             C.save(cycle, request.data, request.user, is_admin=role == ROLE.ADMIN.value)
             return Response(C.report(cycle, _today()))
         except PermissionError:
-            return FORBIDDEN
+            return FORBIDDEN()
         except C.InvalidCapacity as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

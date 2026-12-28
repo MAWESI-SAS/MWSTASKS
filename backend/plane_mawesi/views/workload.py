@@ -39,7 +39,7 @@ class WorkloadEndpoint(PlaneSessionAPIView):
     def get(self, request, slug):
         if not WorkspaceMember.objects.filter(member=request.user, workspace__slug=slug, is_active=True,
                                               role__in=(ROLE.ADMIN.value, ROLE.MEMBER.value)).exists():
-            return FORBIDDEN
+            return FORBIDDEN()
         today = _today()
         try:
             start = dt.date.fromisoformat(request.GET["from"]) if request.GET.get("from") else today - dt.timedelta(days=today.weekday())
@@ -63,7 +63,7 @@ class WorkloadCapacityEndpoint(PlaneSessionAPIView):
 
     def put(self, request, slug):
         if not WorkspaceMember.objects.filter(member=request.user, workspace__slug=slug, is_active=True, role=ROLE.ADMIN.value).exists():
-            return FORBIDDEN
+            return FORBIDDEN()
         member_id = str(request.data.get("member_id") or "")
         try:
             uuid.UUID(member_id)

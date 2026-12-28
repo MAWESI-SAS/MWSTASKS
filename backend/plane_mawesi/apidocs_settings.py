@@ -9,7 +9,8 @@ DESCRIPTION = """Todo lo que hace la web de MWSTASKS se puede hacer por API, con
 
 - **Cómo:** header `X-Api-Key: <token>`. El token se crea en Perfil → Personal Access Tokens.
 - **Permisos:** los del dueño del token, en cada workspace y proyecto. Si le cambian el rol, el token cambia con él.
-- **Lo que el token no hace:** crear, ver o borrar tokens; desactivar la cuenta; borrar un workspace.
+- **Lo que el token no hace:** crear, ver o borrar tokens; cambiar el correo o las cuentas vinculadas; invitar gente;
+  crear webhooks; desactivar la cuenta; borrar un workspace.
 - **Límite:** 60 pedidos por minuto por token (headers `X-RateLimit-Remaining` y `X-RateLimit-Reset`). Pasado eso: 429.
 - **Cuál usar:** si existe en `/api/v1/…`, usá esa (es estable). Para el resto, `/api/…` (la de la web).
 - **Guía con ejemplos:** `docs/API.md` en el repositorio MAWESI-SAS/MWSTASKS.

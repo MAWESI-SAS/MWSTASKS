@@ -11,10 +11,11 @@ from plane.db.models import Issue
 from plane_mawesi import estimates as E
 from plane_mawesi import services
 from plane_mawesi.models import IssueEstimate
+from plane_mawesi.responses import fixed_error
 from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
 
 MAX_BATCH = 500
-NOT_FOUND = Response({"error": "El work item no existe."}, status=status.HTTP_404_NOT_FOUND)
+NOT_FOUND = fixed_error("El work item no existe.", status.HTTP_404_NOT_FOUND)
 
 
 def _issue_row(slug, project_id, issue):
@@ -29,18 +30,18 @@ class IssueEstimateMixin:
 
     def get(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id, pk=issue_id).select_related("state").first()
         if issue is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         return Response(_issue_row(slug, project_id, issue))
 
     def put(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         issue = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id, pk=issue_id).select_related("state").first()
         if issue is None:
-            return NOT_FOUND
+            return NOT_FOUND()
         try:
             E.save(issue, request.data, request.user.id)
         except E.InvalidEstimate as e:
@@ -53,7 +54,7 @@ class EstimatesBatchMixin:
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return FORBIDDEN
+            return FORBIDDEN()
         ids = [i for i in request.GET.get("issue_ids", "").split(",") if i][:MAX_BATCH]
         if not ids:
             return Response({})

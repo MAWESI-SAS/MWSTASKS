@@ -19,10 +19,12 @@ from plane.api.views.base import BaseAPIView as PlaneKeyAPIView
 from plane.app.permissions import ROLE
 from plane.db.models import Issue, IssueRelation, WorkspaceMember
 
+from plane_mawesi.responses import fixed_error
+
 MAX_PAIRS = 1000
 RELATES_TO = "relates_to"
 BLOCKED_BY = "blocked_by"
-FORBIDDEN = Response({"error": "No tienes permiso para esto."}, status=status.HTTP_403_FORBIDDEN)
+FORBIDDEN = fixed_error("No tienes permiso para esto.", status.HTTP_403_FORBIDDEN)
 
 
 def _pairs(raw, directed=False):
@@ -48,7 +50,7 @@ class RelationsBatchKeyEndpoint(PlaneKeyAPIView):
         if not WorkspaceMember.objects.filter(
             member=request.user, workspace__slug=slug, role=ROLE.ADMIN.value, is_active=True
         ).exists():
-            return FORBIDDEN
+            return FORBIDDEN()
         source = request.data.get("external_source")
         rtype = request.data.get("relation_type") or RELATES_TO
         if rtype not in (RELATES_TO, BLOCKED_BY):

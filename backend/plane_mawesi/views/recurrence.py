@@ -33,7 +33,7 @@ def _bad(error):
 class IssueRecurrenceEndpoint(PlaneSessionAPIView):
     def _issue(self, request, slug, project_id, issue_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
-            return None, FORBIDDEN
+            return None, FORBIDDEN()
         issue = services.get_issue(slug, project_id, issue_id)
         if issue is None:
             return None, Response({"error": "No existe."}, status=status.HTTP_404_NOT_FOUND)

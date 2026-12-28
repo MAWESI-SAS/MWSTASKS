@@ -18,6 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from plane.db.models import Issue, IssueAssignee, IssueLabel, ModuleIssue, Project
+from plane.utils.exception_logger import log_exception
 
 from plane_mawesi.models import PropertyValue, Recurrence
 from plane_mawesi.templates import create_issue
@@ -87,7 +88,8 @@ def create_next(rule, now_date=None):
         "name": issue.name, "priority": issue.priority, "description_html": unchecked(issue.description_html) or "<p></p>",
         "assignee_ids": [str(a) for a in IssueAssignee.objects.filter(issue=issue, deleted_at__isnull=True).values_list("assignee_id", flat=True)],
         "label_ids": [str(lb) for lb in IssueLabel.objects.filter(issue=issue, deleted_at__isnull=True).values_list("label_id", flat=True)],
-        "parent_id": str(issue.parent_id) if issue.parent_id else None,
+        # El borrado en lote de Plane no borra las subtareas: la madre puede ya no existir.
+        "parent_id": str(issue.parent_id) if issue.parent_id and Issue.issue_objects.filter(pk=issue.parent_id).exists() else None,
         "start_date": start.isoformat() if start else None, "target_date": target.isoformat() if target else None,
     }
     with impersonate(user):
@@ -107,18 +109,22 @@ def create_next(rule, now_date=None):
 
 
 def run_due(now_date=None) -> int:
-    """Crea las ocurrencias que tocan. Una regla por transacción, con bloqueo: dos corridas a la vez no duplican."""
+    """Crea las ocurrencias que tocan. Una regla por transacción, con bloqueo: dos corridas a la vez no duplican.
+    Si una falla, se registra y siguen las demás."""
     now_date = now_date or today()
     due = Q(trigger="complete", issue__state__group="completed") | Q(trigger="schedule", issue__target_date__lte=now_date)
     ids = list(Recurrence.objects.filter(due, issue__deleted_at__isnull=True, issue__archived_at__isnull=True)
                .values_list("id", flat=True)[:MAX_PER_RUN])
     created = 0
     for rid in ids:
-        with transaction.atomic():
-            rule = (Recurrence.objects.select_for_update(skip_locked=True, of=("self",))
-                    .select_related("issue", "issue__state").filter(pk=rid).first())
-            if rule is None or not is_due(rule, rule.issue, now_date):
-                continue
-            create_next(rule, now_date)
+        try:
+            with transaction.atomic():
+                rule = (Recurrence.objects.select_for_update(skip_locked=True, of=("self",))
+                        .select_related("issue", "issue__state").filter(pk=rid).first())
+                if rule is None or not is_due(rule, rule.issue, now_date):
+                    continue
+                create_next(rule, now_date)
             created += 1
+        except Exception as e:
+            log_exception(e)
     return created
