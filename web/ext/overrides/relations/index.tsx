@@ -33,7 +33,7 @@ const extra = (label: (k: TExtra) => string): Record<TExtra, TRelationObject> =>
           key,
           i18n_label: label(key), // no está en el i18n de Plane: se muestra tal cual
           className: "bg-accent-subtle text-accent-primary",
-          icon: (size: number) => <Icon size={size} className="text-secondary" />,
+          icon: (size: number) => <Icon width={size} height={size} className="text-secondary" />,
           placeholder: "None",
         } as unknown as TRelationObject,
       ];

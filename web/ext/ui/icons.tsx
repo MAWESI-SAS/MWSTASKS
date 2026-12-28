@@ -6,9 +6,9 @@
  * v1.5 ya no trae `lucide-react`. Para sumar uno: copiar su dibujo de https://lucide.dev con el mismo formato.
  */
 import { createElement } from "react";
-import type { ComponentType, SVGProps } from "react";
+import type { FC, SVGProps } from "react";
 
-export type IconType = ComponentType<SVGProps<SVGSVGElement>>;
+export type IconType = FC<SVGProps<SVGSVGElement>>;
 type Shape = [tag: "circle" | "line" | "path" | "polygon" | "polyline" | "rect", attrs: Record<string, string>];
 
 function icon(shapes: Shape[]): IconType {
