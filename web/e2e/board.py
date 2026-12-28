@@ -5,7 +5,7 @@ Uso: RUN=<id> CHROME=<ruta-opcional> python3 web/e2e/board.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA). Al final deja el tablero sin
 límites ni colores (no afecta a los demás E2E).
 """
-import os, sys
+import os, re, sys
 from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT, RUN = "http://localhost:8088", sys.argv[1], os.environ.get("RUN", "1")
@@ -63,8 +63,9 @@ with sync_playwright() as p:
     card = pg.locator(f"#issue-{urgent['id']} > a")
     card.scroll_into_view_if_needed()
     expect(card.locator("[data-mawesi=card-style][data-color=red]")).to_have_count(1, timeout=10000)
-    shadow = card.evaluate("el => getComputedStyle(el).boxShadow")
-    checks["tarjeta_roja"] = "229, 72, 77" in shadow
+    # Plane anima la sombra de la tarjeta (transition-all): se espera el color final.
+    expect(card).to_have_css("box-shadow", re.compile(r"rgb\(229, 72, 77\)"), timeout=5000)
+    checks["tarjeta_roja"] = True
     plain = pg.locator(f"#issue-{normal['id']} > a")
     plain.scroll_into_view_if_needed()
     expect(plain).to_contain_text("Normal tablero E2E", timeout=10000)
