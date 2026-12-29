@@ -51,7 +51,7 @@ type TBulkSave = (r: TTableRow) => Promise<Partial<TTableRow> | void>;
 const BULK_LIMIT = 5;
 const bulkButton = "flex h-8 items-center rounded-md border border-subtle px-3 text-13 text-primary hover:bg-layer-1";
 /** Ancho de cada columna, en píxeles. Fijos: con filas que entran y salen, el ancho no puede salir del contenido. */
-const WIDTH = { check: 40, id: 96, name: 288, state: 160, priority: 136, assignees: 128, due: 152, hours: 104 };
+const WIDTH = { check: 40, id: 96, name: 288, state: 200, priority: 136, assignees: 128, due: 152, hours: 104 };
 /** Las que quedan fijas a la izquierda tapan ese ancho. */
 const stickyWidth = (canEdit: boolean) => (canEdit ? WIDTH.check : 0) + WIDTH.id + WIDTH.name;
 const leadWidth = (canEdit: boolean) => stickyWidth(canEdit) + WIDTH.state + WIDTH.priority + WIDTH.assignees + WIDTH.due + WIDTH.hours;

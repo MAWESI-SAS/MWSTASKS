@@ -120,6 +120,9 @@ export function GhostSelect({ value, disabled, label, onSave, children, testId }
   );
 }
 
+/** Al abrir una lista cerca del borde, desplaza lo justo para que se vea entera. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 /** Selección múltiple: botón transparente con las opciones elegidas y lista con casillas. */
 function MultiSelect({ prop, value, disabled, label, onSave }: Props) {
   const t = useT();
@@ -152,7 +155,7 @@ function MultiSelect({ prop, value, disabled, label, onSave }: Props) {
         <ChevronDown className="hidden size-3.5 shrink-0 text-tertiary group-hover:inline" />
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-subtle bg-surface-1 p-1 shadow-raised-200">
+        <div ref={intoView} className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-subtle bg-surface-1 p-1 shadow-raised-200">
           {prop.options.map((o) => (
             <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-body-xs-regular hover:bg-layer-transparent-hover">
               <input type="checkbox" checked={!!o.id && selected.includes(o.id)} onChange={() => o.id && toggle(o.id)} />

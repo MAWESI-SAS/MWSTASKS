@@ -120,7 +120,7 @@ const PlaneCells = observer(function PlaneCells({ row: r, canEdit, shared }: TCe
               weekStartsOn={weekStartsOn}
               variant="select-ghost-md"
               placeholder={t("table.due")} // el nombre del botón; vacío, se ve solo al pasar el mouse
-              className="data-placeholder:text-transparent data-placeholder:hover:text-placeholder"
+              className="data-placeholder:not-hover:not-focus-visible:text-transparent!"
               clearable
             />
           ) : (
