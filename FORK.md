@@ -15,7 +15,7 @@ Meta: la menor cantidad posible. Cada uno tiene un guardia que **falla el build*
 ## Módulos de Plane envueltos (sin editarlos)
 
 Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
-- Cada clave debe resolver a exactamente 1 archivo (en `core/` para v1.4.x o en la raíz de `apps/web` para la estructura de `preview`).
+- Cada clave debe resolver a exactamente 1 archivo en la raíz de `apps/web`.
 - Cada clave debe ser importada por la compilación del cliente.
 - `tsc -p tsconfig.ext.json` comprueba que los props de los envoltorios sigan siendo compatibles.
 - Si `ext/` (p. ej. `ext/plane.ts`) necesita un módulo envuelto, lo importa con `@upstream/…`, nunca con `@/…`: el resolvedor guarda la primera resolución de esa ruta y, si la hace `ext/` (que recibe el original), Plane tampoco recibe el envoltorio. Lo detecta la guardia "Plane ya no importa".
@@ -69,6 +69,9 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (`registerWikiNav`; si no está fijado, Plane lo pone en "More").
   API `GET /api/mawesi/workspaces/<slug>/wiki/?q=` (`views/wiki.py`): Páginas de los proyectos donde la persona es
   admin o miembro, sin archivadas, privadas solo de su dueño; busca sin tildes con `translate()` de Postgres.
+- Escribir Páginas con un token: `POST /api/mawesi/workspaces/<slug>/pages/convert/` (`views/pages.py`) pasa el HTML
+  al documento del editor. Desde v1.5 el servidor `live` solo atiende a la API, con `LIVE_SERVER_SECRET_KEY`; la
+  dirección sale de `LIVE_BASE_URL` o, si falta, de `http://live:3000`. La usa `mws page-write` (CLI 1.1.0 o mayor).
 - SLA (`plane_mawesi/sla.py`, `views/sla.py`, tabla `mawesi_sla_policies`): una política por proyecto (plazo por
   prioridad en horas hábiles, horario, días, festivos de Colombia, lista opcional). Se configura en
   `…/settings/projects/:projectId/mawesi-sla` (ítem "SLA" junto a "Campos"). Chip en la tarjeta (envoltorio de
@@ -144,7 +147,7 @@ desestructurarlos. Usar las funciones flecha del store raíz (p. ej. `useIssueDe
 | Dónde | Qué |
 |---|---|
 | `apps/web/app/entry.client.tsx` (en memoria, vía plugin `transform`) | `import "ext/register"` |
-| `@plane/propel/emoji-icon-picker` (módulo virtual en `vite.ext.config.ts`, como los logos de marca) | Reexporta todo y pisa `Logo` con `ext/projects/logo.tsx`: si `logo_props.image.url` existe dibuja la imagen, si no el emoji/ícono de Plane. Desde `ext/` el import llega al original (`PlaneLogo` en `ext/plane.ts`). El build falla si nadie importa el paquete |
+| `@plane/blocks/emoji-icon-picker` (módulo virtual en `vite.ext.config.ts`, como los logos de marca) | Reexporta todo y pisa `Logo` con `ext/projects/logo.tsx`: si `logo_props.image.url` existe dibuja la imagen, si no el emoji/ícono de Plane. Desde `ext/` el import llega al original (`PlaneLogo` en `ext/plane.ts`). El build falla si nadie importa el paquete |
 | `kanban/default.tsx`, `kanban/block.tsx`, `kanban/swimlanes.tsx`, `modules/(detail)/[moduleId]/page.tsx` y `modules/(detail)/header.tsx` (en memoria, `ext/text-patches.ts`, sección "Diseño") | Columnas del tablero de 280px (vacías 200px) en vez de 350px; título de la tarjeta en hasta 2 líneas (`kanban/block.tsx`); panel de la lista cerrado por defecto (`module_sidebar_collapsed` = `"true"`). El build falla si Plane cambia el texto |
 
 ## Backend
@@ -210,7 +213,7 @@ historial core (hoy no hay guests).
 | Servicio | Imagen |
 |---|---|
 | api, worker, beat-worker, migrator | `backend/Dockerfile`: `FROM makeplane/plane-backend:<UPSTREAM_VERSION>` + `plane_mawesi` |
-| web | `web/Dockerfile`: `FROM makeplane/plane-frontend:<UPSTREAM_VERSION>` (nginx oficial) + cliente compilado con el overlay |
+| web | `web/Dockerfile`: `FROM makeplane/plane-frontend:<UPSTREAM_VERSION>` (Caddy oficial) + cliente compilado con el overlay |
 | space, admin, live, proxy | oficiales, sin cambios |
 
 ## Tema MAWESI (look and feel)
@@ -223,18 +226,18 @@ historial core (hoy no hay guests).
 - Tipografías: Hanken Grotesk (texto, vía `--font-body`) y Raleway (títulos propios, clase `font-heading`), servidas
   desde `ext/theme/fonts/` (SIL OFL 1.1, licencias incluidas). Plane no usa `font-heading`: sus títulos quedan en
   Hanken Grotesk.
-- Probado también contra `preview` (tokens en `@makeplane/propel/dist/styles/variables.css`, mismos nombres y selector).
+- Los tokens están en `@makeplane/propel/dist/styles/variables.css` desde v1.5.
 - Marco MAWESI (`ext/theme/shell.css`): `--bg-canvas` (gris de Plane, pintado por 4 contenedores) pasa a transparente y
   el `body` lleva el gradiente azul marino → violeta con brillo lavanda (estilo MWSign; versión profunda en oscuro).
   La barra superior redefine `--txt-*`, `--bg-layer-*`, `--bg-surface-*` y `--border-*` dentro de `.mawesi-topbar`
   (blanco y vidrio). **Trampa:** Plane dibuja los menús de la barra (workspace, usuario) DENTRO de ella; se restauran
   con `--mawesi-orig-*` (copias calculadas en `:root`) en `[role=menu|listbox|dialog]`.
 - Portadas de proyecto: `assemble-web.sh` reemplaza las fotos de stock de Plane (`app/assets/cover-images/image_N.jpg`,
-  29 en v1.4.2 y preview) por portadas MAWESI generadas con `tools/gen_covers.py` (deterministas, paleta MWSign). Falla
+  29 en v1.5.3) por portadas MAWESI generadas con `tools/gen_covers.py` (deterministas, paleta MWSign). Falla
   si Plane cambia la cantidad. **Trampa:** Plane guarda en la base la URL con hash (`/assets/image_3-<hash>.jpg`), que
-  cambia al reemplazar o actualizar. `web/Dockerfile` incluye `ext/nginx/covers.conf` en el nginx oficial (inserta
-  `include` tras `listen 3000;`, con guardia y `nginx -t`) y sirve cualquier `image_N-<hash>.jpg` con la portada N
-  actual. Verificado: una URL vieja sigue respondiendo con la portada MAWESI.
+  cambia al reemplazar o actualizar. `web/Dockerfile` incluye `ext/caddy/covers.caddy` en el Caddy oficial (inserta
+  `import` tras `root *`, con guardia y `caddy validate`) y sirve cualquier `image_N-<hash>.jpg` con la portada N
+  actual. E2E `web/e2e/profile.py`: una URL con otro hash responde con la portada MAWESI.
 - El proyecto de demostración que Plane crea con cada workspace nuevo usa una foto de Unsplash (viene del backend).
 - Logo y nombre "Plane": sin cambios (decisión de marca pendiente).
 
@@ -253,28 +256,22 @@ historial core (hoy no hay guests).
 
 - Cambiar el cover del perfil da `PATCH /api/users/me/` 400 si la web se compila sin `VITE_API_BASE_URL` (mismo origen): `getFileURL` devuelve ruta relativa y `User.cover_image` es URLField. Lo tapa `overrides/helpers/cover-image.ts`.
 
-## Canary contra `preview` (próxima v1.5) — 2026-10-14
+## Interfaz de Plane que usa `ext/`
 
-Commit upstream probado: `bab49bb978` (2026-10-08). Resultado: el overlay base, el parche de rutas, las cadenas de
-layouts y las 14 rutas internas `@/…` que usa `ext/plane.ts` **siguen existiendo**. Falla **solo** `ext/plane.ts`
-porque Plane reemplaza su librería de UI. Al adoptar la versión que traiga esto, ajustar estas líneas del adaptador
-(y revisar props con `tsc -p tsconfig.ext.json`):
+`ext/plane.ts` reexporta lo de Plane que se usa tal cual. `ext/plane-ui.tsx` adapta lo que cambió de forma en v1.5
+(Plane pasó de `@plane/ui` y `@plane/propel` a `@makeplane/propel` y `@plane/blocks`). El resto de `ext/` importa todo
+desde `./plane`.
 
-| Hoy (v1.4.x) | En `preview` |
+| Pieza | Por qué se adapta |
 |---|---|
-| `Button` de `@plane/propel/button` | `@makeplane/propel/components/button` |
-| `TOAST_TYPE`, `setToast` de `@plane/propel/toast` | `@plane/blocks/toast` |
-| `Input` de `@plane/ui` | `@makeplane/propel/components/input` |
-| `TextArea` de `@plane/ui` | `@makeplane/propel/components/text-area` |
-| `Breadcrumbs` de `@plane/ui` | `@plane/blocks/breadcrumb` |
-| `Header` de `@plane/ui` | `@plane/blocks/layout` |
-| `PlaneLogo`/`PlaneLockup`/`PlaneWordmark` de `@plane/propel/icons` | `@plane/blocks/icons` (**ya soportado**: el plugin intercepta ambos) |
+| `Button`, `IconButton` | Los nombres de tamaño de `@makeplane/propel` miden otra cosa (`lg` pasó de 28 a 32 px): se eligen por altura. Los íconos van dentro de `Icon`, que les da el tamaño; sueltos se dibujan a 24 px |
+| `Tooltip` | El de Plane solo acepta un texto de corrido; el nuestro admite título y varias líneas |
+| `Input`, `TextArea` | Los de Plane no aceptan clases (alto, ancho): son `<input>` y `<textarea>` con los colores del tema |
+| `ui/modal.tsx` | Sobre `@base-ui/react/dialog`, la librería de los diálogos de Plane. Escape no llega al peek |
+| Selectores de estado, prioridad, personas y fecha | Son los de Plane, sin adaptar. No aceptan un botón propio: el texto va en `placeholder` y `data-mawesi` en el contenedor |
 
-Estado del canary contra `preview` (2026-10-14, `4605f0078f`): reemplazos de texto, logos, rutas, tema y portadas OK;
-falla solo `ext/plane.ts` (`@plane/propel/button`), que es la tabla de arriba.
-
-Ya resuelto para no depender de la librería: `ToggleSwitch` → `ext/ui/toggle.tsx`; `ModalCore`/`AlertModalCore`/
-`EModal*` → `ext/ui/modal.tsx` y `ext/ui/confirm.tsx`.
+El selector de proyecto de Plane (`packages/blocks/dist/property-select`) importa `Logo` de un archivo interno, que no
+pasa por el módulo virtual del logo: lo cambia una regla de `ext/text-patches.ts` (`@mawesi/logo`).
 
 ## Reglas de actualización
 

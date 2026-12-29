@@ -75,6 +75,13 @@ with sync_playwright() as p:
     expect(peek.locator("[data-mawesi=worklog-entry]")).to_have_count(0, timeout=10000)
     checks["peek_borra"] = peek.is_visible()
     pg.screenshot(path=f"{OUT}/wl-peek.png")
+    # Escape con el foco en un botón: cierra la ventana y deja el peek
+    peek.locator("[data-mawesi=worklog-add]").click()
+    modal.locator("button").first.focus()
+    pg.keyboard.press("Escape")
+    expect(modal).to_have_count(0, timeout=5000)
+    pg.wait_for_timeout(500)
+    checks["escape_cierra_solo_la_ventana"] = peek.is_visible()
     b.close()
 print(checks)
 sys.exit(0 if all(checks.values()) else 1)

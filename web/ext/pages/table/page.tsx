@@ -18,8 +18,8 @@ import { withoutDependencyToast } from "../../dependencies/blocked-toast";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import {
-  Button, ButtonAvatars, DateDropdown, EUserPermissions, Input, MemberDropdown, PageHead, PriorityDropdown, StateDropdown,
-  TOAST_TYPE, renderFormattedPayloadDate, setToast, useMember, useModule, useProject, useUserPermissions,
+  Button, ButtonAvatars, DateSelect, EUserPermissions, Input, MemberSelect, PageHead, PrioritySelect, StateSelect, TOAST_TYPE,
+  getDate, renderFormattedPayloadDate, setToast, useMember, useModule, useProject, useUserPermissions, useUserProfile,
 } from "../../plane";
 import { PropertyEditor } from "../../properties/property-editor";
 import type { TIssuePriorities } from "../../plane";
@@ -56,6 +56,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
   const { getPartialProjectById } = useProject();
   const moduleStore = useModule();
   const { getUserDetails } = useMember();
+  const { data: profile } = useUserProfile();
   const identifier = getPartialProjectById(projectId)?.identifier ?? "";
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
@@ -329,8 +330,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
           <span className="flex h-9 items-center text-13 text-secondary" data-mawesi="table-count">
             {rows.length} {t("table.count")}
           </span>
-          <Button type="button" variant="secondary" size="lg" onClick={exportCSV} disabled={!rows.length} data-mawesi="table-export">
-            <Download className="size-4" />
+          <Button type="button" variant="secondary" size="lg" prependIcon={<Download />} onClick={exportCSV} disabled={!rows.length} data-mawesi="table-export">
             {t("table.export")}
           </Button>
         </div>
@@ -398,12 +398,12 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-1" data-mawesi="cell-state">
                         {canEdit ? (
-                          <StateDropdown
-                            value={r.state_id ?? undefined}
+                          <StateSelect
+                            value={r.state_id}
                             projectId={projectId}
-                            onChange={(state_id: string) => void patchIssue(r, { state_id })}
-                            buttonVariant="transparent-with-text"
-                            buttonContainerClassName="max-w-40 truncate"
+                            onChange={(state_id) => void patchIssue(r, { state_id })}
+                            variant="select-ghost-md"
+                            className="max-w-40"
                           />
                         ) : (
                           state && (
@@ -415,21 +415,22 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1" data-mawesi="cell-priority">
-                        <PriorityDropdown
+                        <PrioritySelect
                           value={r.priority}
-                          onChange={(priority: TIssuePriorities) => void patchIssue(r, { priority })}
-                          buttonVariant="transparent-with-text"
+                          onChange={(priority) => void patchIssue(r, { priority })}
+                          variant="select-ghost-md"
                           disabled={!canEdit}
                         />
                       </td>
                       <td className="px-3 py-1" data-mawesi="cell-assignees">
                         {canEdit ? (
                           <div className="h-7">
-                            <MemberDropdown
+                            <MemberSelect
                               projectId={projectId}
                               value={r.assignee_ids}
-                              onChange={(assignee_ids: string[]) => void patchIssue(r, { assignee_ids })}
-                              buttonVariant={r.assignee_ids.length > 0 ? "transparent-without-text" : "transparent-with-text"}
+                              onChange={(assignee_ids) => void patchIssue(r, { assignee_ids })}
+                              variant="select-ghost-md"
+                              showLabel={false}
                               placeholder=""
                               multiple
                             />
@@ -440,13 +441,14 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-1" data-mawesi="cell-due">
                         {canEdit ? (
-                          <DateDropdown
-                            value={r.target_date}
-                            onChange={(d: Date | null) => void patchIssue(r, { target_date: d ? renderFormattedPayloadDate(d) ?? null : null })}
-                            minDate={r.start_date ? new Date(`${r.start_date}T00:00:00`) : undefined}
-                            buttonVariant="transparent-with-text"
+                          <DateSelect
+                            value={getDate(r.target_date) ?? null}
+                            onChange={(d) => void patchIssue(r, { target_date: d ? renderFormattedPayloadDate(d) ?? null : null })}
+                            minDate={getDate(r.start_date)}
+                            weekStartsOn={profile?.start_of_the_week}
+                            variant="select-ghost-md"
                             placeholder=""
-                            isClearable
+                            clearable
                           />
                         ) : (
                           (r.target_date ?? "")
@@ -479,33 +481,14 @@ const ProjectTablePage = observer(function ProjectTablePage() {
             <span className="text-13 font-medium text-primary">{t("table.selected").replace("{n}", String(picked.length))}</span>
             {bulk === null ? (
               <>
-                <div className="h-8">
-                  <StateDropdown
-                    value={null}
-                    projectId={projectId}
-                    onChange={(state_id: string) => void bulkState(state_id)}
-                    showDefaultState={false}
-                    buttonVariant="border-with-text"
-                    button={<span className={bulkButton} data-mawesi="table-bulk-state">{t("table.bulk_state")}</span>}
-                  />
+                <div data-mawesi="table-bulk-state">
+                  <StateSelect value={null} projectId={projectId} onChange={(id) => void bulkState(id)} variant="select-lg" placeholder={t("table.bulk_state")} />
                 </div>
-                <div className="h-8">
-                  <PriorityDropdown
-                    value={null}
-                    onChange={(priority: TIssuePriorities) => void bulkPriority(priority)}
-                    buttonVariant="border-with-text"
-                    button={<span className={bulkButton} data-mawesi="table-bulk-priority">{t("table.bulk_priority")}</span>}
-                  />
+                <div data-mawesi="table-bulk-priority">
+                  <PrioritySelect value={null} onChange={(p) => void bulkPriority(p)} variant="select-lg" placeholder={t("table.bulk_priority")} />
                 </div>
-                <div className="h-8">
-                  <MemberDropdown
-                    projectId={projectId}
-                    value={null}
-                    multiple={false}
-                    onChange={(userId: string | null) => void bulkAssignee(userId)}
-                    buttonVariant="border-with-text"
-                    button={<span className={bulkButton} data-mawesi="table-bulk-assignee">{t("table.bulk_assignee")}</span>}
-                  />
+                <div data-mawesi="table-bulk-assignee">
+                  <MemberSelect value={null} projectId={projectId} onChange={(id) => void bulkAssignee(id)} variant="select-lg" placeholder={t("table.bulk_assignee")} />
                 </div>
                 <select
                   name="bulk-list"

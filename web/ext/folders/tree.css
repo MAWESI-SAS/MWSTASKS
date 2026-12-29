@@ -5,12 +5,12 @@
  * Una sola forma de ver las listas: el árbol "Carpeta > Lista". Se oculta el ítem "Módulos" del proyecto
  * (Plane lo arma en su baseNavigation y no deja quitarlo por props). La página sigue existiendo.
  */
-[data-mawesi="project-nav"] a[href$="/modules"],
-[data-mawesi="project-nav"] a[href$="/modules/"] {
+[data-mawesi="project-nav"] :has(> :is(a[href$="/modules"], a[href$="/modules/"])) {
   display: none;
 }
 
-/* Miga "Modules" (overrides/common/breadcrumb-link.tsx): se oculta el paso con su separador ">". */
-:has(> [data-mawesi="hidden-crumb"]) {
+/* Miga "Modules" (overrides/common/breadcrumb-link.tsx): se ocultan el paso y el separador ">" que le sigue. */
+li:has([data-mawesi="hidden-crumb"]),
+li:has([data-mawesi="hidden-crumb"]) + li {
   display: none;
 }

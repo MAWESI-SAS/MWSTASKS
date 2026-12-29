@@ -67,8 +67,7 @@ const PropertiesSettingsPage = observer(function PropertiesSettingsPage() {
             <p className="text-13 text-secondary">{isAdmin ? t("fields.settings_help") : t("fields.only_admins")}</p>
           </div>
           {isAdmin && (
-            <Button type="button" variant="primary" size="lg" onClick={() => setModal({ open: true })} data-mawesi="property-add">
-              <Plus className="size-4" />
+            <Button type="button" variant="primary" size="lg" prependIcon={<Plus />} onClick={() => setModal({ open: true })} data-mawesi="property-add">
               {t("fields.add")}
             </Button>
           )}

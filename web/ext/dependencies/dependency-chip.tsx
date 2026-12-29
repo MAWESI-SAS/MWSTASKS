@@ -35,7 +35,6 @@ export const DependencyChip = observer(function DependencyChip({ projectId, issu
     <Tooltip
       tooltipHeading={blocked ? t("dep.blocked_by") : t("dep.conflict")}
       tooltipContent={<span className="whitespace-pre-line">{blocked ? list : t("dep.conflict_help")}</span>}
-      renderByDefault={false}
     >
       <div
         data-mawesi="dependency-chip"

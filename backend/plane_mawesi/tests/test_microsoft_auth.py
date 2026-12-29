@@ -8,8 +8,10 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from django.test import Client
 
-from plane.db.models import Account, User
+from plane.db.models import Account, APIToken, User
 from plane.license.models import Instance
+
+from plane_mawesi.agents import Agent, sync_agent
 
 TENANT = "b9a9a3b9-ccb2-47dd-a72a-419fcae73a0c"
 OTHER_TENANT = "11111111-2222-3333-4444-555555555555"
@@ -149,3 +151,14 @@ def test_cuentas_no_permitidas(ms_env, microsoft, cambio):
     assert error_code(r) == "5999"
     assert "_auth_user_id" not in c.session
     assert not Account.objects.filter(provider="microsoft").exists()
+
+
+@pytest.mark.django_db
+def test_entrar_como_empleado_ai_no_apaga_su_token(ms_env, microsoft, workspace, project):
+    """Plane apaga los tokens en el primer ingreso de una cuenta con el correo sin verificar (v1.5.x)."""
+    token = sync_agent(workspace, Agent(email="diana@mawesi.net", name="Diana Salazar")).token
+    microsoft["me"].update(mail="diana@mawesi.net", userPrincipalName="diana@mawesi.net")
+    c = Client(HTTP_USER_AGENT="pytest")
+    start(c)
+    assert error_code(finish(c)) is None
+    assert APIToken.objects.get(token=token).is_active

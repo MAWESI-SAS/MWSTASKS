@@ -21,19 +21,17 @@ import { iconsShim } from "./ext/brand/icons-shim";
 
 const WEB = __dirname;
 const EXT = path.join(WEB, "ext");
-// Raíces posibles de "@/": v1.4.x usa ./core; preview (bdebb44466) movió todo a la raíz de apps/web.
-const AT_ROOTS = [path.join(WEB, "core"), WEB];
 const EXTS = [".tsx", ".ts", "/index.tsx", "/index.ts"];
 const REPO = path.resolve(WEB, "../..");
-/** Módulos de íconos de Plane donde viven PlaneLogo/PlaneLockup: v1.4.x @plane/propel, preview @plane/blocks. */
-const ICON_SOURCES = ["@plane/propel/icons", "@plane/blocks/icons"];
+/** Módulo de íconos de Plane donde viven PlaneLogo/PlaneLockup. */
+const ICON_SOURCE = "@plane/blocks/icons";
 const ICONS_PREFIX = "\0mawesi:icons:";
 /** `Logo` de proyectos, vistas y páginas: se pisa para dibujar el logo con imagen propia (ext/projects/logo.tsx). */
-const LOGO_SOURCE = "@plane/propel/emoji-icon-picker";
+const LOGO_SOURCE = "@plane/blocks/emoji-icon-picker";
+/** El mismo logo para código de Plane que no pasa por LOGO_SOURCE (ver text-patches.ts). */
+const LOGO_ALIAS = "@mawesi/logo";
+const LOGO_FILE = path.join(EXT, "projects/logo.tsx");
 const LOGO_PREFIX = "\0mawesi:logo:";
-
-/** v1.4.x tiene apps/web/core/…; preview movió todo a apps/web/…: se comparan rutas sin ese "core/". */
-const canonical = (rel: string) => rel.replace(/^apps\/web\/core\//, "apps/web/");
 
 /** Aplica reemplazos y devuelve [código, cuántos reemplazos hizo cada regla]. */
 const applyRules = (code: string, rules: Array<[string | RegExp, string]>): [string, number[]] => {
@@ -53,16 +51,13 @@ const applyRules = (code: string, rules: Array<[string | RegExp, string]>): [str
 };
 
 const findUpstream = (key: string): string[] =>
-  AT_ROOTS.flatMap((root) => EXTS.map((e) => path.join(root, key + e))).filter((p) => fs.existsSync(p));
+  EXTS.map((e) => path.join(WEB, key + e)).filter((p) => fs.existsSync(p));
 
 const keyOf = (id: string): string | null => {
   const file = id.split("?")[0];
-  for (const root of AT_ROOTS) {
-    if (!file.startsWith(root + path.sep)) continue;
-    const rel = path.relative(root, file).replace(/\\/g, "/").replace(/(\/index)?\.(tsx|ts)$/, "");
-    if (!rel.startsWith("ext/")) return rel;
-  }
-  return null;
+  if (!file.startsWith(WEB + path.sep)) return null;
+  const rel = path.relative(WEB, file).replace(/\\/g, "/").replace(/(\/index)?\.(tsx|ts)$/, "");
+  return rel.startsWith("ext/") ? null : rel;
 };
 
 function mawesiOverlay(): Plugin {
@@ -70,7 +65,7 @@ function mawesiOverlay(): Plugin {
   const hits = new Set<string>();
   const patched = new Set<string>(); // TEXT_PATCHES aplicados (por `file`)
   const localeHits = new Map<string, number>(); // reemplazos de marca por idioma
-  const realIcons = new Map<string, string>(); // origen -> archivo real
+  let realIcons = ""; // archivo real de ICON_SOURCE
   let realLogo = ""; // archivo real de LOGO_SOURCE
   let logoHit = false;
   return {
@@ -85,10 +80,10 @@ function mawesiOverlay(): Plugin {
     },
     async resolveId(source, importer, options) {
       // Íconos de Plane: módulo virtual que pisa solo los logos de marca.
-      if (ICON_SOURCES.includes(source) && !importer?.startsWith(ICONS_PREFIX)) {
+      if (source === ICON_SOURCE && !importer?.startsWith(ICONS_PREFIX)) {
         const r = await this.resolve(source, importer, { ...options, skipSelf: true });
         if (!r) return null;
-        realIcons.set(source, r.id);
+        realIcons = r.id;
         return ICONS_PREFIX + source;
       }
       // Logo: módulo virtual que reexporta todo y pisa solo `Logo`. ext/ (y el propio módulo) llegan al original.
@@ -99,6 +94,7 @@ function mawesiOverlay(): Plugin {
         logoHit = true;
         return LOGO_PREFIX + source;
       }
+      if (source === LOGO_ALIAS) return LOGO_FILE;
       if (source.startsWith("@upstream/")) {
         const found = findUpstream(source.slice("@upstream/".length));
         if (found.length !== 1) this.error(`[mawesi] "${source}" no existe en Plane`);
@@ -117,17 +113,17 @@ function mawesiOverlay(): Plugin {
     },
     load(id) {
       if (id.startsWith(LOGO_PREFIX)) {
-        return `export * from ${JSON.stringify(realLogo)};\nexport { Logo } from ${JSON.stringify(path.join(EXT, "projects/logo.tsx"))};\n`;
+        return `export * from ${JSON.stringify(realLogo)};\nexport { Logo } from ${JSON.stringify(LOGO_FILE)};\n`;
       }
       if (id.startsWith(ICONS_PREFIX)) {
-        return iconsShim(realIcons.get(id.slice(ICONS_PREFIX.length))!, path.join(EXT, "brand/logos.tsx"));
+        return iconsShim(realIcons, path.join(EXT, "brand/logos.tsx"));
       }
       return null;
     },
     transform(code, id) {
       const file = id.split("?")[0];
-      const rel = canonical(path.relative(REPO, file).replace(/\\/g, "/"));
-      const patch = TEXT_PATCHES.find((p) => rel === canonical(p.file));
+      const rel = path.relative(REPO, file).replace(/\\/g, "/");
+      const patch = TEXT_PATCHES.find((p) => rel === p.file);
       if (patch) {
         const [out, counts] = applyRules(code, patch.rules);
         const missing = counts.flatMap((n, i) => (n === 0 ? [String(patch.rules[i][0])] : []));
@@ -157,7 +153,7 @@ function mawesiOverlay(): Plugin {
       for (const lang of ["en", "es"]) {
         if (!localeHits.get(lang)) this.error(`[mawesi] No se reemplazó "Plane" en las traducciones ${lang}: revisar LOCALE_FILE`);
       }
-      if (!realIcons.size) this.error(`[mawesi] Nadie importó ${ICON_SOURCES.join(" ni ")}: revisar el reemplazo de logos`);
+      if (!realIcons) this.error(`[mawesi] Nadie importó ${ICON_SOURCE}: revisar el reemplazo de logos`);
     },
   };
 }

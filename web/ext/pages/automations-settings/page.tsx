@@ -18,7 +18,7 @@ import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import type { TKey } from "../../i18n";
 import {
-  BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberDropdown, PageHead, SettingsContentWrapper,
+  BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberSelect, PageHead, SettingsContentWrapper,
   SettingsPageHeader, TOAST_TYPE, setToast, useMember, useModule, useUserPermissions,
 } from "../../plane";
 import { PRIORITIES } from "../../sla/service";
@@ -273,16 +273,14 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
               <legend className="text-13 font-medium">{t("auto.then_title")}</legend>
               {actionRow(
                 "assignee_ids",
-                <div className="h-8">
-                  <MemberDropdown
-                    projectId={projectId}
-                    value={editing.actions.assignee_ids ?? []}
-                    onChange={(ids: string[]) => setAction({ assignee_ids: ids })}
-                    buttonVariant="border-with-text"
-                    placeholder={t("tpl.assignees")}
-                    multiple
-                  />
-                </div>
+                <MemberSelect
+                  projectId={projectId}
+                  value={editing.actions.assignee_ids ?? []}
+                  onChange={(ids) => setAction({ assignee_ids: ids })}
+                  variant="select-lg"
+                  placeholder={t("tpl.assignees")}
+                  multiple
+                />
               )}
               {actionRow(
                 "state_id",

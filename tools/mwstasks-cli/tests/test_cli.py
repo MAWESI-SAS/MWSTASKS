@@ -61,7 +61,7 @@ class Fake(BaseHTTPRequestHandler):
                          "key": self.headers.get("X-Api-Key"), "body": body, "ctype": self.headers.get("Content-Type")})
         if url.path == "/upload/":
             return self._send(204)
-        if self.headers.get("X-Api-Key") == "malo" and not url.path.startswith("/live/"):
+        if self.headers.get("X-Api-Key") == "malo":
             return self._send(403, {"detail": "Given API token is not valid"})
         if Fake.throttle:
             Fake.throttle -= 1
@@ -70,7 +70,7 @@ class Fake(BaseHTTPRequestHandler):
             "/api/mawesi/docs/schema/": SCHEMA,
             "/api/workspaces/ws/projects/": [{"id": P, "identifier": "TQ"}],
             "/api/v1/workspaces/ws/issues/TQ-7/": {"id": ISSUE, "project": P},
-            "/live/convert-document/": {"description_binary": "QUJD", "description_json": {"type": "doc"}},
+            "/api/mawesi/workspaces/ws/pages/convert/": {"description_binary": "QUJD", "description_json": {"type": "doc"}},
         }
         if url.path in routes and self.command in ("GET", "POST"):
             return self._send(200, routes[url.path])
@@ -210,8 +210,8 @@ def test_escribir_pagina_convierte_y_guarda_los_tres_formatos(server, tmp_path):
     html.write_text("<p>Hola</p>")
     code, _, _ = mws("page-write", "pg1", "--project", "TQ", "--html", f"@{html}")
     assert code == 0
-    conv = next(r for r in Fake.log if r["path"] == "/live/convert-document/")
-    assert json.loads(conv["body"])["variant"] == "document"
+    conv = next(r for r in Fake.log if r["path"] == "/api/mawesi/workspaces/ws/pages/convert/")
+    assert conv["key"] and json.loads(conv["body"]) == {"description_html": "<p>Hola</p>"}
     body = json.loads(last("PATCH")["body"])
     assert body == {"description_html": "<p>Hola</p>", "description_binary": "QUJD", "description_json": {"type": "doc"}}
 

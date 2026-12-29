@@ -80,8 +80,7 @@ const TypesSettingsPage = observer(function TypesSettingsPage() {
             <p className="text-13 text-secondary">{isAdmin ? t("types.help") : t("fields.only_admins")}</p>
           </div>
           {isAdmin && (
-            <Button type="button" variant="primary" size="lg" onClick={() => setModal({ open: true })} data-mawesi="type-add">
-              <Plus className="size-4" />
+            <Button type="button" variant="primary" size="lg" prependIcon={<Plus />} onClick={() => setModal({ open: true })} data-mawesi="type-add">
               {t("types.add")}
             </Button>
           )}

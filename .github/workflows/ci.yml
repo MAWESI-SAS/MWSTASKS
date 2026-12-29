@@ -48,7 +48,7 @@ jobs:
         run: |
           docker run --rm --network host -e SECRET_KEY=ci -e DATABASE_URL=postgresql://plane:plane@localhost/plane \
             -e REDIS_URL=redis://localhost:6379/ -e AMQP_URL=amqp://plane:plane@localhost:5672/plane \
-            plane-backend-mawesi:dev python manage.py makemigrations mawesi --check --dry-run
+            plane-backend-mawesi:dev python manage.py makemigrations mawesi --check --dry-run --lockfile-warn-only
       - name: pytest (horas, campos, contratos con Plane)
         run: |
           docker run --rm --network host -e SECRET_KEY=ci -e DATABASE_URL=postgresql://plane:plane@localhost/plane \

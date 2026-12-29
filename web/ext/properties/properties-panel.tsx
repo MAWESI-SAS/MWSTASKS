@@ -39,9 +39,8 @@ function FieldRow({ icon: Icon, name, description, children }: { icon: IconType;
     <div className="flex items-start gap-2">
       <Tooltip
         tooltipContent={help ? `${name}: ${help}` : name}
-        position="top-start"
+        align="start"
         disabled={!cut && !help}
-        renderByDefault={false}
       >
         <div className="flex h-7.5 w-30 min-w-0 shrink-0 items-center gap-1.5 text-body-xs-regular text-tertiary">
           <Icon className="size-4 shrink-0" />

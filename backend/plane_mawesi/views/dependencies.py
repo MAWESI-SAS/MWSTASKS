@@ -53,13 +53,11 @@ def _cycle(request, slug, issue_id):
 
 # Los métodos de Plane llevan decoradores de permisos que leen slug/project_id de los argumentos con nombre.
 class GuardedIssueViewSet(IssueViewSet):
-    """Detalle de tarea de la web (tablero, lista, peek, detalle): PATCH/PUT con control de dependencias."""
+    """Detalle de tarea de la web (tablero, lista, peek, detalle): PATCH con control de dependencias.
+    Como en Plane, no hay `update`: PUT responde 405."""
 
     def partial_update(self, request, slug, project_id, pk=None):
         return _blocked(request, slug, project_id, pk, False) or super().partial_update(request, slug=slug, project_id=project_id, pk=pk)
-
-    def update(self, request, slug, project_id, pk=None):
-        return _blocked(request, slug, project_id, pk, False) or super().update(request, slug=slug, project_id=project_id, pk=pk)
 
 
 class GuardedIssueDetailKeyEndpoint(IssueDetailAPIEndpoint):

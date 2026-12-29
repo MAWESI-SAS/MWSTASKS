@@ -131,6 +131,15 @@ class TestApi:
         DependencyPolicy.objects.create(project=project, workspace=workspace, enforce=False)
         assert c.patch(url(workspace, project, f"issues/{b.id}/"), {"state_id": str(states["doing"].id)}, format="json").status_code in (200, 204)
 
+    def test_put_no_existe(self, member_factory, workspace, project, states):
+        """La tarea se cambia con PATCH, como en Plane: PUT responde 405 y no cambia nada."""
+        _, c = member_factory("ana@example.com", MEMBER)
+        t = task(project, "Diseño", states["todo"])
+        r = c.put(url(workspace, project, f"issues/{t.id}/"), {"name": "Cambiado"}, format="json")
+        assert r.status_code == 405, r.content
+        t.refresh_from_db()
+        assert t.name == "Diseño"
+
     def test_api_key(self, api_key_client, workspace, project, states, member_factory):
         a = task(project, "A", states["doing"])
         b = task(project, "B", states["todo"])

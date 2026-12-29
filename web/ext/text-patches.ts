@@ -29,39 +29,41 @@ export const TEXT_PATCHES: TextPatch[] = [
     file: "packages/constants/dist/index.mjs",
     rules: [[/"Plane \| Simple, extensible, open-source project management tool\."/g, JSON.stringify(APP_TITLE)]],
   },
-  { file: "apps/web/core/components/account/auth-forms/auth-header.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/auth-screens/header.tsx", rules: [['" - Plane"', `" - ${PRODUCT_NAME}"`]] },
+  { file: "apps/web/components/account/auth-forms/auth-header.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/auth-screens/header.tsx", rules: [['" - Plane"', `" - ${PRODUCT_NAME}"`]] },
   { file: "apps/web/app/(all)/sign-up/layout.tsx", rules: [["Sign up - Plane", `Sign up - ${PRODUCT_NAME}`]] },
   { file: "apps/web/app/(all)/accounts/forgot-password/layout.tsx", rules: [["- Plane", `- ${PRODUCT_NAME}`]] },
   { file: "apps/web/app/(all)/accounts/set-password/layout.tsx", rules: [["- Plane", `- ${PRODUCT_NAME}`]] },
   { file: "apps/web/app/(all)/accounts/reset-password/layout.tsx", rules: [["- Plane", `- ${PRODUCT_NAME}`]] },
-  { file: "apps/web/core/components/onboarding/steps/role/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/onboarding/steps/profile/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/onboarding/steps/usecase/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/onboarding/steps/team/root.tsx", rules: [["Work in plane", `Work in ${PRODUCT_NAME}`], [WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/onboarding/tour/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/onboarding/tour/sidebar.tsx", rules: [[WORD, PRODUCT_NAME]] },
-  { file: "apps/web/core/components/instance/not-ready-view.tsx", rules: [["Welcome to Plane", `Bienvenido a ${PRODUCT_NAME}`]] },
+  { file: "apps/web/components/onboarding/steps/role/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/onboarding/steps/profile/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/onboarding/steps/usecase/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/onboarding/steps/team/root.tsx", rules: [["Work in plane", `Work in ${PRODUCT_NAME}`], [WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/onboarding/tour/root.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/onboarding/tour/sidebar.tsx", rules: [[WORD, PRODUCT_NAME]] },
+  { file: "apps/web/components/instance/not-ready-view.tsx", rules: [["Welcome to Plane", `Bienvenido a ${PRODUCT_NAME}`]] },
   // Actor de sistema en el historial ("Plane creó…").
-  // (onboarding/invite-members.tsx y common/activity/user.tsx también dicen "Plane", pero en v1.4.2 nadie los importa.)
+  // (onboarding/invite-members.tsx y common/activity/user.tsx también dicen "Plane", pero nadie los importa.)
   {
-    file: "apps/web/core/components/issues/issue-detail/issue-activity/activity/actions/helpers/issue-creator.tsx",
+    file: "apps/web/components/issues/issue-detail/issue-activity/activity/actions/helpers/issue-creator.tsx",
     rules: [['|| "Plane"', `|| "${PRODUCT_NAME}"`]],
   },
-  { file: "apps/web/core/components/issues/peek-overview/properties.tsx", rules: [['? "Plane"', `? "${PRODUCT_NAME}"`]] },
+  { file: "apps/web/components/issues/issue-detail/sidebar-sections.tsx", rules: [['? "Plane"', `? "${PRODUCT_NAME}"`]] },
+
+  // ---- Logo con imagen ----
+  // El selector de proyecto de Plane toma `Logo` de un archivo interno de su paquete: se le da el nuestro.
+  {
+    file: "packages/blocks/dist/property-select/index.js",
+    rules: [[/import \{ \w+ as Logo \} from "\.\.\/logo-[^"]+";/, 'import { Logo } from "@mawesi/logo";']],
+  },
 
   // ---- Diseño ----
-  // Tablero: columnas de 350px (en 1440px entraban 3 de 7). 280px y las vacías de 200px (siguen recibiendo tarjetas).
+  // Tablero: columnas de 336px (en 1440px entraban 3 de 7). 280px y las vacías de 200px (siguen recibiendo tarjetas).
   {
-    file: "apps/web/core/components/issues/issue-layouts/kanban/default.tsx",
-    rules: [["groupByVisibilityToggle.showIssues ? `w-[350px]` : ``", "groupByVisibilityToggle.showIssues ? (issueLength ? `w-[280px]` : `w-[200px]`) : ``"]],
+    file: "apps/web/components/issues/issue-layouts/kanban/default.tsx",
+    rules: [['"w-[336px]": groupByVisibilityToggle.showIssues,', '"w-[280px]": groupByVisibilityToggle.showIssues && !!issueLength, "w-[200px]": groupByVisibilityToggle.showIssues && !issueLength,']],
   },
-  // Tarjeta: título en hasta 2 líneas (con 1 se cortaba casi siempre, p. ej. "Bug - [Contractor Onboarding] -...").
-  {
-    file: "apps/web/core/components/issues/issue-layouts/kanban/block.tsx",
-    rules: [['"line-clamp-1 w-full text-body-sm-medium text-primary"', '"line-clamp-2 w-full text-body-sm-medium text-primary"']],
-  },
-  { file: "apps/web/core/components/issues/issue-layouts/kanban/swimlanes.tsx", rules: [["flex w-[350px] flex-shrink-0", "flex w-[280px] flex-shrink-0"]] },
+  { file: "apps/web/components/issues/issue-layouts/kanban/swimlanes.tsx", rules: [[/w-\[336px\]/g, "w-[280px]"]] },
   // Panel de la lista cerrado por defecto (ocupaba un cuarto de la pantalla). Quien lo abre, lo encuentra abierto después.
   {
     file: "apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/[moduleId]/page.tsx",

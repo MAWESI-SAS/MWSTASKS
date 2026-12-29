@@ -5,7 +5,7 @@ lista y estado (con historial).
 Uso: RUN=<id> CHROME=<ruta-opcional> python3 web/e2e/table.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA).
 """
-import json, os, sys, time
+import json, os, re, sys, time
 from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT, RUN = "http://localhost:8088", sys.argv[1], os.environ.get("RUN", "1")
@@ -39,11 +39,15 @@ with sync_playwright() as p:
     row = pg.locator("[data-mawesi=table-row]", has_text=name)
     expect(row).to_have_count(1, timeout=10000)
 
+    def choose(text):
+        """Selector de Plane abierto: elige la opción con ese texto."""
+        option = pg.get_by_role("option", name=text).first
+        expect(option).to_be_visible(timeout=10000)
+        option.click()
+
     def pick(cell, text):
         row.locator(f"[data-mawesi={cell}] button").first.click()
-        pg.keyboard.type(text)
-        pg.wait_for_timeout(400)
-        pg.keyboard.press("Enter")
+        choose(text)
         pg.wait_for_timeout(800)
 
     # 1. Estado y prioridad con los selectores de Plane
@@ -51,7 +55,7 @@ with sync_playwright() as p:
     pick("cell-priority", "Urg")
     # 2. Vencimiento: el día 15 del mes que muestra el calendario
     row.locator("[data-mawesi=cell-due] button").first.click()
-    pg.locator(".rdp-day:not(.rdp-day_outside) button, button.rdp-day_button, .rdp-day button").filter(has_text="15").first.click()
+    pg.locator("[role=gridcell]:not([data-outside]) button").filter(has_text=re.compile("^15$")).click()
     pg.wait_for_timeout(800)
     pg.keyboard.press("Escape")
     # 3. Campo propio de texto: se guarda con Enter
@@ -104,10 +108,8 @@ with sync_playwright() as p:
 
     def menu(which, text):
         mark()
-        bar.locator(f"[data-mawesi={which}]").click()
-        pg.keyboard.type(text)
-        pg.wait_for_timeout(500)
-        pg.keyboard.press("Enter")
+        bar.locator(f"[data-mawesi={which}] button").click()
+        choose(text)
         expect(bar).to_have_count(0, timeout=15000)  # sin errores la marca se limpia
 
     mark()
@@ -155,8 +157,8 @@ with sync_playwright() as p:
     confirm = pg.locator("[data-mawesi=confirm]")
 
     def bulk_priority():
-        bar.locator("[data-mawesi=table-bulk-priority]").click()
-        pg.keyboard.type("Urgent"); pg.wait_for_timeout(500); pg.keyboard.press("Enter")
+        bar.locator("[data-mawesi=table-bulk-priority] button").click()
+        choose("Urgent")
         expect(confirm).to_be_visible(timeout=5000)
 
     count = lambda: sum(call("GET", f"{base}/issues/{m['id']}/")["data"]["priority"] == "urgent" for m in many)
