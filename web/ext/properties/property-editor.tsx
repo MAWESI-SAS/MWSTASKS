@@ -121,7 +121,9 @@ export function GhostSelect({ value, disabled, label, onSave, children, testId }
 }
 
 /** Al abrir una lista cerca del borde, desplaza lo justo para que se vea entera. */
-const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+const intoView = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: "nearest" });
+};
 
 /** Selección múltiple: botón transparente con las opciones elegidas y lista con casillas. */
 function MultiSelect({ prop, value, disabled, label, onSave }: Props) {

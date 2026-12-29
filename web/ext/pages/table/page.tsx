@@ -212,8 +212,11 @@ const ProjectTablePage = observer(function ProjectTablePage() {
   );
   const shownQuery = useDeferredValue(query); // primero se ve la tecla y después las filas
   const rows = useMemo(() => filterRows(sorted, shownQuery, identifier), [sorted, shownQuery, identifier]);
-  // Otra búsqueda u otro orden: se empieza a ver desde arriba.
-  useEffect(() => box.current?.scrollTo({ top: 0 }), [box, shownQuery, sort]);
+  // Otra búsqueda u otro orden: se empieza a ver desde arriba. Con llaves: en Chrome nuevo `scrollTo` devuelve una promesa
+  // y React tomaría lo que devuelve el efecto como función de limpieza (se cae la página).
+  useEffect(() => {
+    box.current?.scrollTo({ top: 0 });
+  }, [box, shownQuery, sort]);
   const slots = slotsOf(rowRange, rows.length, focusedRow ? rows.findIndex((r) => r.id === focusedRow) : -1);
   const propertySlots = useMemo(() => slotsOf(propertyRange, columns.length, focusedProperty), [propertyRange, columns.length, focusedProperty]);
   const shared = useMemo<TRowShared>(
