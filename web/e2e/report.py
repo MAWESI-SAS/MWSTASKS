@@ -41,12 +41,14 @@ with sync_playwright() as p:
     # El reporte arranca el día 1 del mes: el día 1, "ayer" es del mes anterior y no se vería. Desde ayer, siempre.
     pg.locator("input[name=from]").fill(ayer.isoformat())
     expect(pg.locator("[data-mawesi=report-table] tbody tr")).to_have_count(2, timeout=10000)
-    checks["total_2h15"] = "2 h 15 min" in pg.locator("[data-mawesi=report-total]").inner_text()
+    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("2 h 15 min", timeout=10000)  # mientras carga dice «…»
+    checks["total_2h15"] = True
     pg.screenshot(path=f"{OUT}/reporte.png")
 
     pg.locator("input[name=from]").fill(hoy.isoformat())
     expect(pg.locator("[data-mawesi=report-table] tbody tr")).to_have_count(1, timeout=10000)
-    checks["filtro_fecha"] = "1 h 30 min" in pg.locator("[data-mawesi=report-total]").inner_text()
+    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("1 h 30 min", timeout=10000)  # mientras carga dice «…»
+    checks["filtro_fecha"] = True
 
     with pg.expect_download() as dl:
         pg.locator("[data-mawesi=report-export]").click()
@@ -65,7 +67,8 @@ with sync_playwright() as p:
     expect(pg.locator("[data-mawesi=report-monthly]")).to_be_visible(timeout=10000)
     checks["vista_en_url"] = "vista=mes" in pg.url
     expect(pg.locator("[data-mawesi=summary-row]")).to_have_count(1, timeout=10000)
-    checks["mes_total"] = "2 h 15 min" in pg.locator("[data-mawesi=summary-total]").inner_text()
+    expect(pg.locator("[data-mawesi=summary-total]")).to_have_text("2 h 15 min", timeout=10000)  # mientras carga dice «…»
+    checks["mes_total"] = True
     checks["mes_columna"] = pg.locator(f"[data-mawesi=summary-month-{mes}]").inner_text().strip() != "·"
     pg.screenshot(path=f"{OUT}/por-mes.png")
     with pg.expect_download() as dl:
