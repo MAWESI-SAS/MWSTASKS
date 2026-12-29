@@ -97,6 +97,30 @@ class TestEmpleadosAI:
         with pytest.raises(ValueError):
             run(workspace, [{**DIANA, "avatar_b64": base64.b64encode(b"<svg/>").decode()}])
         storage.assert_not_called()
+        assert not User.objects.filter(email="diana@mawesi.dev").exists()
+
+    def test_si_falla_el_avatar_el_token_se_devuelve_igual(self, workspace, project, storage):
+        storage.return_value = False
+        agente = {**DIANA, "avatar_b64": base64.b64encode(PNG).decode()}
+        tokens, err = run(workspace, [agente])
+        assert APIToken.objects.get(token=tokens[0]["token"]).is_active and "avatar ERROR" in err
+        storage.return_value = True
+        tokens, err = run(workspace, [agente])  # la próxima corrida lo reintenta
+        assert tokens == [] and "avatar sí" in err
+
+    def test_sale_de_los_proyectos_que_ya_no_estan_en_su_lista(self, workspace, project, otro):
+        run(workspace, [DIANA])
+        _, err = run(workspace, [{**DIANA, "projects": ["AUR"]}])
+        activos = ProjectMember.objects.filter(member__email="diana@mawesi.dev", is_active=True)
+        assert [m.project.identifier for m in activos] == ["AUR"] and "salió de CON" in err
+        run(workspace, [DIANA])
+        assert activos.all().count() == 2
+
+    def test_la_baja_no_desactiva_a_una_persona(self, workspace, project, create_user):
+        with pytest.raises(ValueError):
+            run(workspace, [{"email": create_user.email, "name": "X", "active": False}])
+        create_user.refresh_from_db()
+        assert create_user.is_active
 
     def test_rotar_desactiva_el_token_viejo(self, workspace, project):
         viejo = run(workspace, [DIANA])[0][0]["token"]

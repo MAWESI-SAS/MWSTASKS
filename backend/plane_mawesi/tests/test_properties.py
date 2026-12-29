@@ -164,3 +164,9 @@ class TestValores:
         p = make_prop("Release Version", "text")
         r = api_key_client.patch(vurl(workspace, project, issue, prefix="api/v1/mawesi"), {"values": {p["id"]: "1.4.0"}}, format="json")
         assert r.status_code == 200 and r.data[p["id"]] == "1.4.0"
+
+    @pytest.mark.parametrize("options", [["Alta"], "Alta", [{"name": "Alta", "sort_order": "x"}]])
+    def test_opciones_mal_escritas(self, session_client, workspace, project, options):
+        r = session_client.post(purl(workspace, project), {"name": "Nivel", "type": "select", "options": options}, format="json")
+        assert r.status_code == 400
+        assert not Property.objects.filter(name="Nivel").exists()

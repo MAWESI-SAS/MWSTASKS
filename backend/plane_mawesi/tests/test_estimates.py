@@ -89,3 +89,10 @@ def test_copia_el_campo_estimado_de_clickup(workspace, project, issue):
     assert IssueEstimate.objects.get(issue=otra).original_minutes == 60  # lo cargado en MWSTASKS no se pisa
     call_command("mawesi_import_estimates", "--workspace", workspace.slug, stdout=io.StringIO())
     assert IssueEstimate.objects.count() == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("value", ["inf", "-inf", "nan", "1e400"])
+def test_numeros_que_no_son_numeros(member_factory, workspace, project, issue, value):
+    _, c = member_factory("ana@example.com", MEMBER)
+    assert c.put(url(workspace, project, issue), {"original_minutes": value}, format="json").status_code == 400

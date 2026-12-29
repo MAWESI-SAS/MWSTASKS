@@ -1,5 +1,9 @@
 # Copyright (c) 2026-present MAWESI S.A.S.
 # SPDX-License-Identifier: AGPL-3.0-only
+import socket
+from types import SimpleNamespace
+from urllib.parse import urlsplit, urlunsplit
+
 import pytest
 from django.core.cache import cache
 
@@ -24,21 +28,31 @@ class Fake:
     def __exit__(self, *a):
         return False
 
+    def close(self):
+        pass
+
 
 @pytest.fixture
 def web(monkeypatch):
     """Internet de mentira: {url: Fake}; las IPs de cada dominio en `ips` (por defecto, una pública)."""
     pages, ips, asked = {}, {}, []
 
-    def get(url):
-        asked.append(url)
-        return pages.get(url) or Fake(url, 404)
+    def request(session, method, url, headers=None, **kw):
+        """La IP a la que se conecta va en la URL; el nombre del sitio, en Host (ver plane.utils.url_security)."""
+        u = urlsplit(url)
+        connected.append(u.hostname)
+        site = urlunsplit((u.scheme, headers["Host"], u.path, u.query, ""))
+        asked.append(site)
+        return pages.get(site) or Fake(site, 404)
 
-    def resolve(host):
-        return [(2, 1, 6, "", (ips.get(host, "93.184.216.34"), 0))]
+    def resolve(host, *a, **kw):
+        ip = ips.get(host, "93.184.216.34")
+        return [(2, 1, 6, "", (ip.pop(0) if isinstance(ip, list) else ip, 0))]
 
-    monkeypatch.setattr(F, "_http_get", get)
-    monkeypatch.setattr(F, "_resolve", resolve)
+    connected = pages["_connected"] = []
+    monkeypatch.setattr("requests.Session.request", request)
+    # Solo el `socket` de ese módulo: Redis y la base siguen resolviendo sus nombres.
+    monkeypatch.setattr("plane.utils.ip_address.socket", SimpleNamespace(getaddrinfo=resolve, gaierror=socket.gaierror))
     cache.clear()
     yield pages, ips, asked
     cache.clear()
@@ -80,6 +94,22 @@ def test_no_va_a_ips_privadas_ni_por_redireccion(web):
     pages["https://malo.example.com/favicon.ico"] = Fake("x", 302, headers={"location": "http://interno.example.com/favicon.ico"})
     assert F.icon("malo.example.com") is None
     assert not any("interno" in u for u in asked)
+
+
+def test_se_conecta_a_la_ip_que_reviso(web):
+    pages, ips, _ = web
+    ips["cambia.example.com"] = ["93.184.216.34", "127.0.0.1", "127.0.0.1", "127.0.0.1"]
+    pages["https://cambia.example.com/favicon.ico"] = Fake("x", body=PNG, headers={"content-type": "image/png"})
+    F.icon("cambia.example.com")
+    assert pages["_connected"] and "127.0.0.1" not in pages["_connected"]
+
+
+def test_enlaces_mal_escritos_no_rompen(web):
+    pages, _, _ = web
+    pages["https://roto.example.com/"] = Fake(
+        "x", body=b'<link rel="icon" href="http://[roto"><link rel="icon" href="https://x.example.com:abc/i.png">')
+    pages["https://roto.example.com/favicon.ico"] = Fake("x", body=PNG, headers={"content-type": "image/png"})
+    assert F.icon("roto.example.com") == (PNG, "image/png")
 
 
 def test_no_acepta_lo_que_no_es_imagen_ni_archivos_grandes(web):

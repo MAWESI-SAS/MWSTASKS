@@ -6,19 +6,19 @@ Lo busca el servidor (no el navegador ni un servicio de terceros): así no se le
 para sitios que no tienen /favicon.ico (dev.azure.com) o que rechazan pedidos que no son de un navegador (se prueba
 el dominio padre: tecnoquimicas.monday.com → monday.com).
 
-Seguridad (el servidor hace pedidos a donde dice un usuario): solo http/https a nombres de dominio con IPs públicas,
-cada redirección se vuelve a revisar, tiempo y tamaño máximos. Se guarda en caché (también cuando no hay ícono).
+Seguridad (el servidor hace pedidos a donde dice un usuario): solo http/https a nombres de dominio con IPs públicas
+(con el pedido seguro de Plane, `pinned_fetch`), cada redirección se vuelve a revisar, tiempo y tamaño máximos. Se guarda en caché (también cuando no hay ícono).
 """
 import base64
-import ipaddress
 import re
-import socket
 from html.parser import HTMLParser
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
 import requests
 from django.core.cache import cache
+
+from plane.utils.url_security import pinned_fetch
 
 TIMEOUT = 4
 MAX_HTML = 512 * 1024
@@ -37,37 +37,20 @@ def clean_host(value: str) -> Optional[str]:
     return host if HOST_RE.match(host) else None
 
 
-def _resolve(host: str):
-    return socket.getaddrinfo(host, None)
-
-
-def _http_get(url: str):
-    return requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True, allow_redirects=False)
-
-
-def _public(host: str) -> bool:
-    try:
-        infos = _resolve(host)
-    except (socket.gaierror, UnicodeError):
-        return False
-    return bool(infos) and all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
-
-
 def _get(url: str, limit: int):
-    """GET siguiendo redirecciones a mano (cada salto se revisa). Devuelve (respuesta, bytes) o None."""
+    """GET siguiendo redirecciones a mano (cada salto se revisa). Devuelve (url final, respuesta, bytes) o None."""
     for _ in range(MAX_REDIRECTS + 1):
-        u = urlparse(url)
-        if u.scheme not in ("http", "https") or u.port not in (None, 80, 443) or not u.hostname:
-            return None
-        if not clean_host(u.hostname) or not _public(u.hostname):
-            return None
         try:
-            r = _http_get(url)
-        except requests.RequestException:
+            u = urlparse(url)
+            if u.scheme not in ("http", "https") or u.port not in (None, 80, 443) or not clean_host(u.hostname):
+                return None
+            # Plane resuelve el nombre una vez, revisa la IP y se conecta a ESA IP.
+            r = pinned_fetch("GET", url, headers=HEADERS, timeout=TIMEOUT, stream=True)
+        except (requests.RequestException, ValueError):  # ValueError: IP interna, o URL mal escrita
             return None
         with r:
             if r.is_redirect and r.headers.get("location"):
-                url = urljoin(url, r.headers["location"])
+                url = _join(url, r.headers["location"])
                 continue
             if r.status_code != 200:
                 return None
@@ -76,8 +59,15 @@ def _get(url: str, limit: int):
                 body += chunk
                 if len(body) > limit:
                     return None
-            return r, body
+            return url, r, body
     return None
+
+
+def _join(base: str, href: str) -> str:
+    try:
+        return urljoin(base, href)
+    except ValueError:  # p. ej. "http://[roto"
+        return ""
 
 
 class _IconLinks(HTMLParser):
@@ -125,8 +115,7 @@ def _from_site(host: str):
     page = _get(f"https://{host}/", MAX_HTML)
     base = f"https://{host}/"
     if page:
-        resp, body = page
-        base = resp.url
+        base, resp, body = page
         parser = _IconLinks()
         try:
             parser.feed(body.decode(resp.encoding or "utf-8", errors="replace"))
@@ -140,11 +129,12 @@ def _from_site(host: str):
             if found:
                 return found
             continue
-        got = _get(urljoin(base, href), MAX_ICON)
+        got = _get(_join(base, href), MAX_ICON)
         if got:
-            kind = _image_type(got[0].headers.get("content-type", ""), got[1])
-            if kind and got[1]:
-                return got[1], kind
+            _, resp, body = got
+            kind = _image_type(resp.headers.get("content-type", ""), body)
+            if kind and body:
+                return body, kind
     return None
 
 

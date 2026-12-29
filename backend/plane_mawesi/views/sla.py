@@ -19,6 +19,7 @@ from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
 
 MAX_BATCH = 500
 MAX_HOURS = 2000
+MAX_WEEKS = 260
 
 
 def policy_of(slug, project_id):
@@ -67,7 +68,7 @@ def parse_policy(data, slug, project_id):
         hours = {p: float(hours[p]) for p in S.PRIORITIES}
     except (KeyError, TypeError, ValueError):
         return None, "Falta el plazo de alguna prioridad."
-    if any(h <= 0 or h > MAX_HOURS for h in hours.values()):
+    if not all(0 < h <= MAX_HOURS for h in hours.values()):  # así "nan" tampoco pasa
         return None, f"Cada plazo va entre 0 y {MAX_HOURS} horas."
     try:
         start = dt.time.fromisoformat(data.get("work_start") or "08:00")
@@ -79,6 +80,10 @@ def parse_policy(data, slug, project_id):
     workdays = data.get("workdays", [0, 1, 2, 3, 4])
     if not isinstance(workdays, list) or not workdays or any(d not in range(7) for d in workdays):
         return None, "Elige al menos un día hábil."
+    # Con muy pocas horas hábiles por semana el plazo no termina nunca (el cálculo corta a los 10 años).
+    window = (dt.datetime.combine(dt.date.min, end) - dt.datetime.combine(dt.date.min, start)).total_seconds() / 3600
+    if max(hours.values()) > window * len(set(workdays)) * MAX_WEEKS:
+        return None, "Con ese horario, el plazo más largo tarda más de 5 años. Amplía el horario o baja el plazo."
     tz = data.get("timezone") or "America/Bogota"
     try:
         ZoneInfo(tz)

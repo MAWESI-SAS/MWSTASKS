@@ -91,3 +91,17 @@ class TestRelaciones:
         WorkspaceMember.objects.create(workspace=ws2, member=workspace.owner, role=ADMIN)
         r = send(api_key_client, ws2, [["a", "b"]])
         assert r.data == {"creadas": 0, "ya_estaban": 0, "sin_tarea": 1}
+
+    def test_no_crea_circulos(self, api_key_client, workspace, tasks):
+        """[a, b] = a espera a b. Ni contra lo guardado ni entre pares del mismo pedido."""
+        def post(*pairs):
+            return api_key_client.post(url(workspace), {"external_source": "clickup", "relation_type": "blocked_by",
+                                                        "pairs": [list(p) for p in pairs]}, format="json").data
+        r = post("ab", "bc", "ca")
+        assert (r["creadas"], r["circulares"], r["ya_estaban"], r["sin_tarea"]) == (2, [["c", "a"]], 0, 0)
+        r = post("ab", "bc", "ca", "cx")
+        assert (r["creadas"], r["circulares"], r["ya_estaban"]) == (1, [["c", "a"]], 2)
+        send(api_key_client, workspace, [["x", "a"]])  # "relacionada con": convertirla cerraría a → b → c → x → a
+        r = post("xa")
+        assert (r["convertidas"], r["circulares"]) == (0, [["x", "a"]])
+        assert relations()[frozenset((tasks["x"].id, tasks["a"].id))].relation_type == "relates_to"

@@ -5,11 +5,13 @@
 Semana de prueba: lunes 2026-11-02 es festivo en Colombia (Todos los Santos, trasladado), del martes 3 al viernes 6 son
 hábiles y el 7 y 8 son fin de semana."""
 import datetime as dt
+from unittest import mock
 
 import pytest
 
 from plane.db.models import Issue, IssueAssignee, Project, ProjectMember, State, WorkspaceMember
 
+from plane_mawesi import workload as W
 from plane_mawesi.models import IssueEstimate, Worklog, WorkloadCapacity
 from plane_mawesi.tests.conftest import ADMIN, MEMBER, make_user
 
@@ -148,3 +150,18 @@ class TestPermisosYCapacidad:
     def test_con_token_personal(self, api_key_client, workspace, project, create_user):
         tarea(project, "Por token", dt.date(2026, 11, 4), dt.date(2026, 11, 4), 60, [create_user])
         assert fila(pedir(api_key_client, workspace), create_user)["minutes"] == {"2026-11-04": 60.0}
+
+
+def test_una_fecha_mal_escrita_no_frena_el_reporte(session_client, workspace, project, create_user):
+    """Vencimiento en el año 9999: repartir en cada día hábil hasta ahí tardaba segundos."""
+    tarea(project, "Año 9999", dt.date(2026, 11, 3), dt.date(9999, 12, 31), 600, [create_user])
+    with mock.patch.object(W.CAL.__class__, "is_workday", autospec=True, side_effect=W.CAL.__class__.is_workday) as seen:
+        r = fila(pedir(session_client, workspace), create_user)
+    assert seen.call_count < W.MAX_SPAN + 100
+    assert 0 < r["total_minutes"] < 2 and [t["name"] for t in r["items"]] == ["Año 9999"]
+
+
+@pytest.mark.parametrize("hours", ["nan", "inf", "snan"])
+def test_capacidad_que_no_es_un_numero(session_client, workspace, create_user, hours):
+    with pytest.raises(W.InvalidWorkload):
+        W.set_capacity(workspace.slug, create_user.id, hours, create_user)

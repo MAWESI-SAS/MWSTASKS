@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from plane.bgtasks.deletion_task import soft_delete_related_objects
 from plane.db.models import Issue, IssueActivity, Module, ModuleIssue, State
 
 from plane_mawesi import sla as S
@@ -92,3 +93,23 @@ class TestSlaApi:
     def test_sin_politica_no_hay_sla(self, member_factory, workspace, project, issue):
         _, c = member_factory("ana@example.com", MEMBER)
         assert c.get(url(workspace, project, f"sla/issues/?issue_ids={issue.id}")).json() == {}
+
+    def test_si_se_borra_la_lista_el_sla_no_pasa_a_todo_el_proyecto(self, member_factory, workspace, project, issue):
+        _, c = member_factory("ana@example.com", ADMIN)
+        lista = Module.objects.create(name="Soporte", project=project, workspace=workspace)
+        policy = SlaPolicy.objects.create(project=project, workspace=workspace, module=lista)
+        lista.delete()
+        soft_delete_related_objects("db", "module", lista.pk)  # lo que Plane encola al borrar
+        policy.refresh_from_db()
+        assert policy.deleted_at is not None
+        path = f"/api/mawesi/workspaces/{workspace.slug}/projects/{project.id}/issues/{issue.id}/sla/"
+        assert c.get(path).json()["sla"] is None
+
+    def test_plazos_que_no_se_pueden_cumplir(self, member_factory, workspace, project):
+        _, c = member_factory("ana@example.com", ADMIN)
+        path = f"/api/mawesi/workspaces/{workspace.slug}/projects/{project.id}/sla/"
+        hours = dict.fromkeys(S.PRIORITIES, 8)
+        for bad in ({"hours": {**hours, "low": "nan"}}, {"hours": {**hours, "low": "inf"}},
+                    {"hours": {**hours, "low": 2000}, "work_start": "08:00", "work_end": "08:05", "workdays": [0]}):
+            assert c.put(path, bad, format="json").status_code == 400
+        assert c.put(path, {"hours": {**hours, "low": 2000}}, format="json").status_code == 200

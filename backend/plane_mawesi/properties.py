@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from plane.db.models import IssueActivity, ProjectMember, User
 
@@ -200,6 +201,9 @@ def upsert_options(prop: Property, options: list) -> None:
     """Sincroniza opciones: crea/actualiza las enviadas (con o sin id) y borra (soft) las que no vienen."""
     if prop.type not in OPTION_TYPES:
         return
+    if not isinstance(options, list) or any(
+            not isinstance(o, dict) or not isinstance(o.get("sort_order", 0), (int, float)) for o in options):
+        raise ValidationError({"options": 'Lista de opciones: [{"name": "..."}, ...].'})
     keep = []
     existing = {str(o.id): o for o in prop.options.all()}
     for i, o in enumerate(options):

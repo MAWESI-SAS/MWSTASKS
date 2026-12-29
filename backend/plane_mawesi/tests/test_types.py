@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import pytest
 
-from plane.db.models import Issue, IssueActivity, IssueType, Module, ModuleIssue
+from plane.db.models import Issue, IssueActivity, IssueType, Module, ModuleIssue, Project
+from plane.db.models.issue_type import ProjectIssueType
 
 from plane_mawesi import types as T
 from plane_mawesi.models import Property
@@ -116,3 +117,14 @@ class TestPermisosYApi:
         r = api_key_client.put(f"{base(workspace, project, 'api/v1/mawesi')}/issues/{b.id}/type/", {"type_id": str(t.id)}, format="json")
         assert r.status_code == 200 and r.data["source"] == "issue"
         assert [x["name"] for x in api_key_client.get(f"{base(workspace, project, 'api/v1/mawesi')}/types/").data] == ["Mejora"]
+
+    def test_borrar_un_tipo_no_lo_quita_de_otro_proyecto(self, workspace, project, create_user):
+        otro = Project.objects.create(name="Otro", identifier="OTR", workspace=workspace, created_by=create_user)
+        tipo = IssueType.objects.create(workspace=workspace, name="Incidente")
+        for p in (project, otro):
+            ProjectIssueType.objects.create(project=p, workspace=workspace, issue_type=tipo)
+        T.remove(project, tipo)
+        assert [t.issue_type_id for t in T.project_types(otro.id)] == [tipo.id] and not T.project_types(project.id).exists()
+        assert IssueType.objects.filter(pk=tipo.pk).exists()
+        T.remove(otro, tipo)
+        assert not IssueType.objects.filter(pk=tipo.pk).exists()

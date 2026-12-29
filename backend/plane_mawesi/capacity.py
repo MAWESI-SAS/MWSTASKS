@@ -158,7 +158,9 @@ def save(cycle, data, user, is_admin: bool):
     allowed = {str(pm.member_id) for pm in _members(cycle)}
     rows = []
     for m in members:
-        mid = str((m or {}).get("member_id") or "")
+        if not isinstance(m, dict):
+            raise InvalidCapacity("members debe ser una lista de personas.")
+        mid = str(m.get("member_id") or "")
         if mid not in allowed:
             raise InvalidCapacity("Alguna persona no es miembro del proyecto.")
         if not is_admin and mid != str(user.id):
@@ -167,7 +169,7 @@ def save(cycle, data, user, is_admin: bool):
             hpd = Decimal(str(m.get("hours_per_day") or 0)).quantize(Decimal("0.01"))
         except InvalidOperation:
             raise InvalidCapacity("Horas por día: escribe un número.")
-        if not Decimal(0) <= hpd <= MAX_HOURS_PER_DAY:
+        if not hpd.is_finite() or not Decimal(0) <= hpd <= MAX_HOURS_PER_DAY:
             raise InvalidCapacity("Horas por día: de 0 a 24.")
         rows.append((mid, hpd, _dates(m.get("days_off") or [], "Días libres")))
     team = None

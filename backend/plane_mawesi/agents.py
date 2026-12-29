@@ -72,6 +72,8 @@ class Result:
     projects: list = field(default_factory=list)
     token: Optional[str] = None
     deactivated: bool = False
+    removed: list = field(default_factory=list)  # proyectos a los que dejó de tener acceso
+    avatar_error: str = ""
 
 
 def _projects(ws, wanted):
@@ -84,13 +86,18 @@ def _projects(ws, wanted):
     return list(qs)
 
 
+def _find(email):
+    """El usuario de ese correo, si lo creó este comando (tiene o tuvo su token). Si es de una persona, renombrarla,
+    bajarle el rol o desactivarla sería un daño silencioso: error."""
+    user = User.objects.filter(email=email).first()
+    if user is not None and not APIToken.objects.filter(user=user, label=TOKEN_LABEL).exists():
+        raise ValueError(f"{email} ya es una persona de MWSTASKS, no un empleado AI")
+    return user
+
+
 def _user(agent):
     first, _, last = agent.name.partition(" ")
-    user = User.objects.filter(email=agent.email).first()
-    # Solo se tocan usuarios creados por este comando (los que tienen o tuvieron su token): si el correo es de una
-    # persona, renombrarla y bajarle el rol sería un daño silencioso.
-    if user is not None and not APIToken.objects.filter(user=user, label=TOKEN_LABEL).exists():
-        raise ValueError(f"{agent.email} ya es una persona de MWSTASKS, no un empleado AI")
+    user = _find(agent.email)
     created = user is None
     if created:
         user = User(email=agent.email, username=uuid.uuid4().hex, is_password_autoset=True)
@@ -126,13 +133,28 @@ def _join_projects(user, ws, projects):
     return joined
 
 
-def _avatar(user, data):
-    """Sube el avatar como lo hace Plane (FileAsset USER_AVATAR sin workspace + `avatar_asset`). False si ya era ese."""
-    if len(data) > MAX_AVATAR_BYTES:
-        raise ValueError(f"Avatar de {user.email} pesa más de 2 MB")
-    kind = sniff(data[:12])
+def _leave_projects(user, ws, agent, projects):
+    """Saca al empleado de los proyectos que ya no están en su lista (con "*" no hay lista). Sus tareas no cambian."""
+    if "*" in agent.projects:
+        return []
+    old = ProjectMember.objects.filter(workspace=ws, member=user, is_active=True).exclude(project__in=projects)
+    names = sorted(old.values_list("project__identifier", flat=True))
+    old.update(is_active=False)
+    return names
+
+
+def _avatar_kind(agent):
+    """(mime, extensión) del avatar. Se revisa antes de crear nada: el token nuevo se muestra una sola vez."""
+    if len(agent.avatar) > MAX_AVATAR_BYTES:
+        raise ValueError(f"Avatar de {agent.email} pesa más de 2 MB")
+    kind = sniff(agent.avatar[:12])
     if kind is None:
-        raise ValueError(f"Avatar de {user.email}: solo PNG, JPG o WebP")
+        raise ValueError(f"Avatar de {agent.email}: solo PNG, JPG o WebP")
+    return kind
+
+
+def _avatar(user, data, kind):
+    """Sube el avatar como lo hace Plane (FileAsset USER_AVATAR sin workspace + `avatar_asset`). False si ya era ese."""
     digest = hashlib.sha256(data).hexdigest()
     current = user.avatar_asset
     if current and (current.attributes or {}).get("sha256") == digest:
@@ -163,7 +185,7 @@ def _token(user, ws, rotate):
 
 
 def _deactivate(email, ws):
-    user = User.objects.filter(email=email).first()
+    user = _find(email)
     if user is None:
         return False
     User.objects.filter(pk=user.pk).update(is_active=False)
@@ -187,6 +209,7 @@ def sync_agent(ws: Workspace, agent: Agent, rotate=False) -> Result:
     if not agent.active:
         return Result(email=agent.email, deactivated=_deactivate(agent.email, ws))
     projects = _projects(ws, agent.projects)
+    kind = _avatar_kind(agent) if agent.avatar else None
     with transaction.atomic():
         user, created = _user(agent)
         _profile(user, ws)
@@ -194,8 +217,15 @@ def sync_agent(ws: Workspace, agent: Agent, rotate=False) -> Result:
             workspace=ws, member=user,
             defaults={"role": ROLE.MEMBER.value, "is_active": True, "company_role": agent.title})
         joined = _join_projects(user, ws, projects)
+        removed = _leave_projects(user, ws, agent, projects)
         token = _token(user, ws, rotate)
         mute_email(user)
-    # El avatar va fuera de la transacción: si falla MinIO, el empleado ya quedó creado y se reintenta solo eso.
-    avatar = _avatar(user, agent.avatar) if agent.avatar else False
-    return Result(email=agent.email, created=created, avatar=avatar, projects=joined, token=token)
+    result = Result(email=agent.email, created=created, projects=joined, token=token, removed=removed)
+    # El avatar va fuera de la transacción: si falla MinIO, el empleado ya quedó creado y su token se tiene que
+    # devolver igual (no se vuelve a mostrar). La próxima corrida reintenta solo el avatar.
+    if kind:
+        try:
+            result.avatar = _avatar(user, agent.avatar, kind)
+        except Exception as e:  # noqa: BLE001 - cualquier falla del avatar
+            result.avatar_error = str(e) or type(e).__name__
+    return result

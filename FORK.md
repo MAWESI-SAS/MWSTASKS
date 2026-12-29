@@ -168,6 +168,17 @@ Plane (`plane/celery.py`) por `plane_mawesi.tasks.purge_deleted`, que prepara lo
 `test_purge.py::TestContratosConPlane`. Para volver a una versión anterior a la `0012` **no** se deshacen las
 migraciones: la imagen anterior funciona sobre la base nueva.
 
+Versiones de páginas (`apps.py`): la tarea `page_version_task.track_page_version` de Plane lee `page.description`, que no
+existe (`description_json`), y no guardaba ninguna versión. Le agregamos esa propiedad a `Page` si Plane no la trae. Lo
+cubre `test_pages.py::test_se_guarda_el_historial_de_versiones`.
+
+Ícono de los links (`favicons.py`): pide con `plane.utils.url_security.pinned_fetch`. Lo cubre
+`test_favicons.py::test_se_conecta_a_la_ip_que_reviso`.
+
+Reglas automáticas: al asignar, el historial, la suscripción y el aviso los hace la tarea `issue_activity` de Plane
+(`dependencies.notify_change`). Relaciones nuevas: esa tarea las escribe con `verb="updated"` y la otra tarea en
+`old_identifier`. Contrato: `test_dependencies.py::TestAlCrearLaDependencia`.
+
 Login con Microsoft (`plane_mawesi/auth/`): `MicrosoftOAuthProvider` hereda `plane.authentication.adapter.oauth.OauthAdapter`
 (mismo contrato que `GoogleOAuthProvider`) y las vistas copian el flujo de `GoogleOauthInitiateEndpoint`/`GoogleCallbackEndpoint`
 (`base_host`, `user_login`, `get_redirection_path`, `post_user_auth_workflow`, `get_safe_redirect_url`). Rutas propias

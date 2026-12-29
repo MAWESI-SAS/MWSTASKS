@@ -35,7 +35,9 @@ def purge_deleted():
 
 
 @shared_task
-def run_dependencies(job, issue_id, actor_id):
+def run_dependencies(job, issue_id, actor_id, only=None):
     from plane_mawesi import dependencies
 
-    return {"unblock": dependencies.unblock, "reschedule": dependencies.reschedule}[job](issue_id, actor_id)
+    if job == "unblock":
+        return dependencies.unblock(issue_id, actor_id)
+    return dependencies.reschedule(issue_id, actor_id, only=only)

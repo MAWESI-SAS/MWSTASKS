@@ -145,7 +145,8 @@ class SlaPolicy(ProjectBaseModel):
     """Plazo de resolución por prioridad, en horas hábiles. Una por proyecto; si tiene módulo, aplica solo a sus
     work items (p. ej. "Soporte - TQ / Incidentes"). El cálculo vive en plane_mawesi/sla.py."""
 
-    module = models.ForeignKey("db.Module", on_delete=models.SET_NULL, null=True, blank=True, related_name="mawesi_sla")
+    # CASCADE: si se borra la lista, el SLA se va con ella. Con SET_NULL pasaba a valer para todo el proyecto.
+    module = models.ForeignKey("db.Module", on_delete=models.CASCADE, null=True, blank=True, related_name="mawesi_sla")
     hours = models.JSONField(default=default_sla_hours)  # {"urgent": 4, "high": 8, ...}
     timezone = models.CharField(max_length=64, default="America/Bogota")
     work_start = models.TimeField(default="08:00")

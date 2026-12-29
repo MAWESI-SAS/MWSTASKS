@@ -15,7 +15,7 @@ class PlaneMawesiConfig(AppConfig):
 
     def ready(self):
         from plane.celery import app
-        from plane.db.models import IssueActivity, IssueSubscriber
+        from plane.db.models import IssueActivity, IssueSubscriber, Page
 
         from celery.signals import task_failure, task_postrun, task_prerun, task_retry
 
@@ -32,5 +32,9 @@ class PlaneMawesiConfig(AppConfig):
         task_retry.connect(on_task_retry, weak=False, dispatch_uid="mawesi-worker-retry")
         # La purga nocturna de Plane, con las horas a salvo (ver purge.py). El beat copia este horario a la base al arrancar.
         app.conf.beat_schedule[self.PURGE_ENTRY]["task"] = "plane_mawesi.tasks.purge_deleted"
+        # El historial de versiones de las páginas de Plane lee `page.description`, que en 1.5 se llama `description_json`:
+        # sin esto no se guarda ninguna versión. Se apaga solo cuando Plane lo arregle.
+        if not hasattr(Page, "description"):
+            Page.description = property(lambda page: page.description_json)
         # Solo sigue una tarea (y le llegan sus correos) quien tiene que ver con ella (ver subscriptions.py).
         post_save.connect(on_subscriber_created, sender=IssueSubscriber, dispatch_uid="mawesi-subscriptions")

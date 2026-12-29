@@ -4,7 +4,10 @@ from unittest import mock
 
 import pytest
 
-from plane.db.models import Issue, IssueActivity, IssueAssignee, IssueLabel, Label, Module, ModuleIssue, State
+from plane.bgtasks.issue_activities_task import issue_activity
+from plane.db.models import (
+    Issue, IssueActivity, IssueAssignee, IssueLabel, IssueSubscriber, Label, Module, ModuleIssue, ProjectMember, State,
+)
 
 from plane_mawesi import automations as A
 from plane_mawesi import recurrence as R
@@ -58,6 +61,49 @@ class TestAutomations:
             assert admin.post(url(workspace, project), bad, format="json").status_code == 400
         assert admin.delete(url(workspace, project, f"{rid}/")).status_code == 204
 
+    def test_apagar_una_regla_que_apunta_a_quien_se_fue(self, member_factory, workspace, project):
+        ana, _ = member_factory("ana@example.com", MEMBER)
+        _, admin = member_factory("admin@example.com", ADMIN)
+        r = rule(project, created_by=ana, trigger="priority", trigger_value="urgent", actions={"assignee_ids": [str(ana.id)]})
+        ProjectMember.objects.filter(member=ana).update(is_active=False)
+        off = admin.patch(url(workspace, project, f"{r.id}/"), {"enabled": False, "name": "Vieja"}, format="json")
+        assert off.status_code == 200 and off.json()["enabled"] is False and off.json()["name"] == "Vieja"
+        assert off.json()["actions"] == {"assignee_ids": [str(ana.id)]}
+        # Prenderla otra vez sí se revisa.
+        assert admin.patch(url(workspace, project, f"{r.id}/"), {"enabled": True}, format="json").status_code == 400
+        assert admin.patch(url(workspace, project, f"{r.id}/"), {"name": ""}, format="json").status_code == 400
+
+    def test_asigna_con_aviso_y_no_a_quien_se_fue(self, member_factory, create_user, project, issue, django_capture_on_commit_callbacks):
+        ana, _ = member_factory("ana@example.com", MEMBER)
+        ido, _ = member_factory("ido@example.com", MEMBER)
+        ProjectMember.objects.filter(member=ido).update(is_active=False)
+        rule(project, created_by=create_user, trigger="priority", trigger_value="urgent",
+             actions={"assignee_ids": [str(ana.id), str(ido.id)]})
+        with mock.patch("plane.bgtasks.issue_activities_task.issue_activity.delay") as delay:
+            with django_capture_on_commit_callbacks(execute=True):
+                A.run(str(issue.id), str(project.id), "priority", "urgent")
+        assert [a.assignee_id for a in IssueAssignee.objects.filter(issue=issue)] == [ana.id]
+        sent = delay.call_args.kwargs
+        assert sent["notification"] is True and sent["actor_id"] == str(create_user.id)
+        issue_activity(**sent)  # lo que hace el worker
+        row = IssueActivity.objects.get(issue=issue, field="assignees")
+        assert row.new_value == ana.display_name and A.event_of(row) is None
+        assert IssueSubscriber.objects.filter(issue=issue, subscriber=ana).exists()
+
+    def test_una_fila_del_historial_dispara_una_sola_vez(self, project, issue, django_capture_on_commit_callbacks):
+        """Dos tareas `issue_activity` de la misma tarea a la vez: las dos leen las filas de las dos."""
+        rule(project, trigger="priority", trigger_value="urgent", actions={"priority": "high"})
+        task = mock.Mock()
+        task.name = A.ISSUE_ACTIVITY_TASK
+        with mock.patch("plane_mawesi.tasks.run_automations.delay") as delay:
+            with django_capture_on_commit_callbacks(execute=True):
+                for t in ("t1", "t2"):
+                    A.on_task_prerun(task_id=t, task=task)
+                IssueActivity.objects.bulk_create([activity(issue, verb="updated", field="priority", new_value="urgent")])
+                for t in ("t1", "t2"):
+                    A.on_task_postrun(task_id=t, task=task, kwargs={"issue_id": str(issue.id)}, state="SUCCESS")
+            assert delay.call_count == 1
+
     def test_prioridad_urgente_asigna_etiqueta_y_vence(self, member_factory, workspace, project, issue):
         ana, _ = member_factory("ana@example.com", MEMBER)
         label = Label.objects.create(name="incidente", project=project, workspace=workspace)
@@ -69,7 +115,7 @@ class TestAutomations:
         assert IssueAssignee.objects.filter(issue=issue, assignee=ana).exists()
         assert IssueLabel.objects.filter(issue=issue, label=label).exists()
         marks = IssueActivity.objects.filter(issue=issue, comment=A.MARK)
-        assert {m.field for m in marks} == {"assignees", "labels", "target_date"}
+        assert {m.field for m in marks} == {"labels", "target_date"}  # el responsable, con el historial de Plane
         assert all(A.event_of(m) is None for m in marks)  # no encadenan reglas
         assert A.run(str(issue.id), str(project.id), "priority", "urgent") == 1
         assert IssueAssignee.objects.filter(issue=issue, assignee=ana).count() == 1  # no duplica
