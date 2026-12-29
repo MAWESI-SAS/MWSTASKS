@@ -10,7 +10,7 @@ import type { FormEvent, ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
-import { Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { Pencil, Plus, Trash2, Zap } from "../../ui/icons";
 import { automationsService } from "../../automations/service";
 import type { TActions, TRule, TRulesData, TTrigger } from "../../automations/service";
 import { TRIGGERS } from "../../automations/service";

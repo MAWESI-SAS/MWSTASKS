@@ -6,7 +6,7 @@
  * Solo aparece si el proyecto tiene alguna plantilla con subtareas y la tarea se puede editar.
  */
 import { useState } from "react";
-import { LayoutTemplate } from "lucide-react";
+import { LayoutTemplate } from "../ui/icons";
 import { useT } from "../i18n";
 import { Button } from "../plane";
 import { ApplyTemplateDialog } from "./apply-dialog";

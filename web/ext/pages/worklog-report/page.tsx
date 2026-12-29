@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { Download } from "lucide-react";
+import { Download } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Button, Input, PageHead, useProject } from "../../plane";
 import { downloadCSV, reportToCSV } from "../../worklog/csv";

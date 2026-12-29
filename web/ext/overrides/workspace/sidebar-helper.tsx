@@ -4,7 +4,7 @@
  *
  * Íconos de los ítems "Horas", "Wiki" y "Carga de trabajo" del menú del workspace; el resto de íconos los resuelve Plane.
  */
-import { BookOpen, Clock, Users } from "lucide-react";
+import { BookOpen, Clock, Users } from "../../ui/icons";
 import { getSidebarNavigationItemIcon as upstreamIcon } from "@upstream/components/workspace/sidebar/helper";
 import { MAWESI_NAV_KEY, MAWESI_WIKI_KEY, MAWESI_WORKLOAD_KEY } from "../../nav";
 

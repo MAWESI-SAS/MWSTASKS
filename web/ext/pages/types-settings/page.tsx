@@ -8,7 +8,7 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
-import { Pencil, Plus, Shapes, Star, Trash2 } from "lucide-react";
+import { Pencil, Plus, Shapes, Star, Trash2 } from "../../ui/icons";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import {

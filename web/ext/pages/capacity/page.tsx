@@ -10,7 +10,7 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { CalendarX, X } from "lucide-react";
+import { CalendarX, X } from "../../ui/icons";
 import { capacityService } from "../../capacity/service";
 import type { TCapacityInput, TCapacityMember, TCapacityReport } from "../../capacity/service";
 import { useT } from "../../i18n";

@@ -6,7 +6,7 @@
  * (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS) al cargar la app, sin editar Plane.
  * labelTranslationKey no existe en el i18n de Plane: i18next muestra la clave tal cual ("Horas").
  */
-import { AlarmClock, FolderGit2, LayoutTemplate, ListChecks, Shapes, SquareKanban, Zap } from "lucide-react";
+import { AlarmClock, FolderGit2, LayoutTemplate, ListChecks, Shapes, SquareKanban, Zap } from "./ui/icons";
 import {
   EUserProjectRoles,
   EUserWorkspaceRoles,

@@ -7,7 +7,7 @@
  */
 import { observer } from "mobx-react";
 import useSWR from "swr";
-import { GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "lucide-react";
+import { GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "../ui/icons";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
 import { codeService } from "./service";

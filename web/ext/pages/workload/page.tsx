@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { CalendarClock, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, X } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
 import { ButtonAvatars, EUserWorkspaceRoles, Input, PageHead, TOAST_TYPE, setToast, useProject, useUserPermissions } from "../../plane";

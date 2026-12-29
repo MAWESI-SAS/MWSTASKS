@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { ArrowDown, ArrowUp, Check, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Download } from "../../ui/icons";
 import { withoutDependencyToast } from "../../dependencies/blocked-toast";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";

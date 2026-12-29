@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { FileText } from "lucide-react";
+import { FileText } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Input, PageHead } from "../../plane";
 import { wikiService } from "../../wiki/service";

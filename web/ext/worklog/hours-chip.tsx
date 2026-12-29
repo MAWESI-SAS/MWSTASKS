@@ -7,7 +7,7 @@
  */
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { Clock } from "lucide-react";
+import { Clock } from "../ui/icons";
 import { useCardEstimate } from "../estimates/use-estimate";
 import { useT } from "../i18n";
 import { Tooltip } from "../plane";

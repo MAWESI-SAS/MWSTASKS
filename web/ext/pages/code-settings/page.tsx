@@ -10,7 +10,7 @@ import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
-import { FolderGit2, RefreshCw, Trash2 } from "lucide-react";
+import { FolderGit2, RefreshCw, Trash2 } from "../../ui/icons";
 import { codeService } from "../../code/service";
 import type { TCodeProvider, TCodeRepo } from "../../code/service";
 import { useT } from "../../i18n";

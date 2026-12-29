@@ -4,8 +4,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import { Calendar, CircleDot, Hash, Link2, ListChecks, Shapes, ToggleLeft, Type, UserRound } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Calendar, CircleDot, Hash, Link2, ListChecks, Shapes, ToggleLeft, Type, UserRound } from "../ui/icons";
+import type { IconType } from "../ui/icons";
 import { useT } from "../i18n";
 import { TOAST_TYPE, Tooltip, setToast, useIssueDetail } from "../plane";
 import { typeService } from "../types/service";
@@ -15,14 +15,14 @@ import { GhostSelect, PropertyEditor } from "./property-editor";
 import { propertyService } from "./service";
 import type { TProperty, TPropertyType, TValue } from "./service";
 
-const ICONS: Record<TPropertyType, LucideIcon> = {
+const ICONS: Record<TPropertyType, IconType> = {
   text: Type, url: Link2, number: Hash, date: Calendar, checkbox: ToggleLeft, select: CircleDot, multi_select: ListChecks, member: UserRound,
 };
 import { useIssueValues, useProjectProperties } from "./use-properties";
 
 /** Como SidebarPropertyListItem de Plane, pero el nombre ocupa una sola línea: si no entra se corta con "…" y el
  * nombre completo (y la descripción, si hay) sale al pasar el mouse. Así todas las filas tienen la misma altura. */
-function FieldRow({ icon: Icon, name, description, children }: { icon: LucideIcon; name: string; description?: string; children: React.ReactNode }) {
+function FieldRow({ icon: Icon, name, description, children }: { icon: IconType; name: string; description?: string; children: React.ReactNode }) {
   const [cut, setCut] = useState(false);
   const labelRef = useRef<HTMLSpanElement>(null);
   const help = description?.trim();

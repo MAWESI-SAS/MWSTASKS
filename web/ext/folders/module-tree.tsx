@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import useSWR from "swr";
-import { ChevronRight, Folder, FolderOpen, FolderInput, LayoutTemplate, List, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, FolderInput, LayoutTemplate, List, MoreHorizontal, Pencil, Plus, Trash2 } from "../ui/icons";
 import { useT } from "../i18n";
 import { CustomMenu, EUserPermissions, IconButton, SidebarNavItem, TOAST_TYPE, setToast, useModule, useProject, useUser, useUserPermissions } from "../plane";
 import { ApplyTemplateDialog } from "../templates/apply-dialog";

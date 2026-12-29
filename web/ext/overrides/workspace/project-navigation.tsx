@@ -9,7 +9,7 @@
  */
 import { useCallback } from "react";
 import type { ComponentProps } from "react";
-import { ChartArea, Gauge, Table2 } from "lucide-react";
+import { ChartArea, Gauge, Table2 } from "../../ui/icons";
 import { ProjectNavigation as Upstream } from "@upstream/components/workspace/sidebar/project-navigation";
 import { ModuleTree } from "../../folders/module-tree";
 import { useT } from "../../i18n";
