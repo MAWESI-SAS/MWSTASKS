@@ -397,7 +397,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
           </Button>
         </div>
         {data?.truncated && <p className="text-13 text-warning-primary">{t("table.truncated")}</p>}
-        {searchError && !found && <LoadError onRetry={() => mutateFound()} />}
+        {searchError && <LoadError onRetry={() => mutateFound()} />}
         <div ref={box} onScroll={measure} className="min-h-0 flex-1 overflow-auto rounded-lg border border-subtle">
           {error && !base ? (
             <div className="p-4">
