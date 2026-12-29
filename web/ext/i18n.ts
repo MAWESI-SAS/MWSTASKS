@@ -4,9 +4,21 @@
  *
  * Textos de ext/ en español e inglés, según el idioma que el usuario eligió en Plane.
  */
-import { useTranslation } from "./plane";
+import { i18nInstance, useTranslation } from "./plane";
 
 const ES = {
+  "nav.hours": "Horas",
+  "nav.wiki": "Wiki",
+  "nav.workload": "Carga de trabajo",
+  "nav.fields": "Campos",
+  "nav.types": "Tipos",
+  "nav.sla": "SLA",
+  "nav.templates": "Plantillas",
+  "nav.rules": "Reglas",
+  "nav.board": "Tablero",
+  "nav.repos": "Repositorios",
+  "nav.work_items": "Elementos de trabajo",
+  "dependencies.blocked_title": "Tarea bloqueada",
   "worklog.title": "Horas registradas",
   "worklog.log": "Registrar horas",
   "worklog.edit": "Editar horas",
@@ -518,6 +530,18 @@ const ES = {
 type Key = keyof typeof ES;
 
 const EN: Record<Key, string> = {
+  "nav.hours": "Hours",
+  "nav.wiki": "Wiki",
+  "nav.workload": "Workload",
+  "nav.fields": "Fields",
+  "nav.types": "Types",
+  "nav.sla": "SLA",
+  "nav.templates": "Templates",
+  "nav.rules": "Rules",
+  "nav.board": "Board",
+  "nav.repos": "Repositories",
+  "nav.work_items": "Work items",
+  "dependencies.blocked_title": "Work item blocked",
   "worklog.title": "Logged time",
   "worklog.log": "Log time",
   "worklog.edit": "Edit time",
@@ -1036,3 +1060,7 @@ export const useT = () => {
   const { currentLocale } = useTranslation();
   return String(currentLocale).startsWith("es") ? inSpanish : inEnglish;
 };
+
+/** Para lo que se lee fuera de React (nombres del menú, avisos): el idioma de este momento. */
+export const isSpanish = () => String(i18nInstance.language).startsWith("es");
+export const tNow = (key: Key): string => (isSpanish() ? ES : EN)[key];

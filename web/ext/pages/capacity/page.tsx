@@ -190,6 +190,7 @@ const CapacityPage = observer(function CapacityPage() {
                         <td className="px-3 py-1">
                           <Input
                             name={`hours-${m.display_name}`}
+                            aria-label={`${t("workload.hours_per_day")}: ${m.display_name}`}
                             type="text"
                             inputMode="decimal"
                             disabled={!editable}

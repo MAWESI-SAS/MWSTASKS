@@ -5,6 +5,8 @@
  * ÚNICO punto de entrada a piezas de Plane desde ext/. Si Plane mueve o renombra algo, se ajusta solo acá (y en
  * plane-ui.tsx: botones, campos y globos con la forma que usa ext/).
  */
+import * as PlaneI18n from "@plane/i18n";
+
 export { Button, IconButton, Input, TOAST_TYPE, TextArea, Tooltip } from "./plane-ui";
 export { setToast } from "@plane/blocks/toast";
 export { Breadcrumbs } from "@plane/blocks/breadcrumb";
@@ -14,6 +16,8 @@ export { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/comp
 // Librería de diálogos sobre la que Plane arma los suyos (misma versión que Plane).
 export { Dialog } from "@base-ui/react/dialog";
 export { useTranslation } from "@plane/i18n";
+/** La instancia de idioma de Plane, para usarla fuera de React. Su paquete no la exporta: la agrega text-patches.ts. */
+export const i18nInstance = (PlaneI18n as unknown as { i18nInstance: { language?: string; on: (event: "languageChanged", fn: (language: string) => void) => void } }).i18nInstance;
 export {
   API_BASE_URL,
   EUserPermissions,

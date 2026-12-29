@@ -219,7 +219,7 @@ const WorkloadPage = observer(function WorkloadPage() {
                                   onBlur={() => void saveHours(r)}
                                   onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                                   className="h-6 w-14 px-1 text-11"
-                                  aria-label={t("workload.hours_per_day")}
+                                  aria-label={`${t("workload.hours_per_day")}: ${r.display_name || r.email}`}
                                 />
                               ) : (
                                 <span>{formatHours(r.hours_per_day * 60)}</span>
