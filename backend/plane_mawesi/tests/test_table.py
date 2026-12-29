@@ -47,3 +47,30 @@ class TestTabla:
         assert c.get(url(workspace, project, module="x")).status_code == 400
         _, g = member_factory("guest@cliente.com", GUEST)
         assert g.get(url(workspace, project)).status_code == 403
+
+    def test_buscar_mira_todas_aunque_no_entren(self, member_factory, workspace, project, issue, monkeypatch):
+        """Con más tareas que el tope, la búsqueda encuentra una vieja que la lista no trae."""
+        monkeypatch.setattr("plane_mawesi.views.table.MAX_ROWS", 2)
+        for i in range(3):
+            Issue.objects.create(name=f"Nueva {i}", project=project, workspace=workspace)
+        _, c = member_factory("ana@example.com", MEMBER)
+        data = c.get(url(workspace, project)).json()
+        assert data["truncated"] and str(issue.id) not in [r["id"] for r in data["rows"]]
+
+        code = f"{project.identifier}-{issue.sequence_id}"
+        for q in ("tarea", " TAREA ", code, code.lower()):
+            found = c.get(url(workspace, project, search=q)).json()
+            assert [r["id"] for r in found["rows"]] == [str(issue.id)] and not found["truncated"], q
+        assert c.get(url(workspace, project, search="%")).json()["rows"] == []  # se busca tal cual, no como comodín
+        assert c.get(url(workspace, project, search="%00")).status_code == 200
+
+    def test_estados_en_el_orden_del_flujo(self, member_factory, workspace, project, issue):
+        """Por grupo y después por `sequence`, no por letra ni por cuándo se crearon."""
+        State.objects.filter(project=project).delete()
+        State.objects.bulk_create([  # `create` de Plane pisa `sequence`
+            State(name=name, group=group, sequence=sequence, project=project, workspace=workspace)
+            for name, group, sequence in (("Aprobado", "started", 3000), ("Hecho", "completed", 100), ("Zeta", "started", 1000),
+                                          ("Pendiente", "backlog", 9000))])
+        _, c = member_factory("ana@example.com", MEMBER)
+        states = c.get(url(workspace, project)).json()["states"].values()
+        assert [s["name"] for s in sorted(states, key=lambda s: s["order"])] == ["Pendiente", "Zeta", "Aprobado", "Hecho"]

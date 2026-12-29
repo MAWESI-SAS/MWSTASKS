@@ -5,20 +5,22 @@
  * Tablero "Por mes": horas por cliente (proyecto), persona o lista en cada mes, para facturar.
  * El servidor suma (años de horas sin traer cada registro); cada celda abre el detalle filtrado.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 import { Download } from "../../ui/icons";
 import { useT } from "../../i18n";
+import { useUrlFilters } from "../../lib/use-url-filters";
 import { Button, Input, useProject } from "../../plane";
 import { downloadCSV, summaryToCSV } from "../../worklog/csv";
 import { formatHours, formatMinutes, monthEnd, monthOf, monthRange } from "../../worklog/format";
 import { LoadError } from "../../ui/load-error";
 import { type TSummaryBy, type TSummaryGroup, worklogReportService } from "../../worklog/service";
 
-/** `list`: la lista de la fila; `id` "none" son las tareas sin lista. */
-export type TDrill = { from: string; to: string; projectId: string; memberId: string; list: { id: string; name: string } | null };
+/** `listId`: la lista de la fila; "none" son las tareas sin lista. */
+export type TDrill = { from: string; to: string; projectId: string; memberId: string; listId: string };
 
+const GROUPS: TSummaryBy[] = ["project", "member", "module"];
 const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2 text-13 text-primary";
 
 function Kpi({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -35,10 +37,11 @@ function Kpi({ label, value, testId }: { label: string; value: string; testId?: 
 export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, onDrill }: { workspaceSlug: string; onDrill: (d: TDrill) => void }) {
   const t = useT();
   const { joinedProjectIds, getProjectById } = useProject();
-  const [fromMonth, setFromMonth] = useState(monthOf(-11));
-  const [toMonth, setToMonth] = useState(monthOf());
-  const [projectId, setProjectId] = useState("");
-  const [by, setBy] = useState<TSummaryBy>("project");
+  const [params, setFilters] = useUrlFilters();
+  const fromMonth = params.get("from_month") ?? monthOf(-11);
+  const toMonth = params.get("to_month") ?? monthOf();
+  const projectId = params.get("summary_project") ?? "";
+  const by = GROUPS.find((g) => g === params.get("by")) ?? "project";
 
   const months = useMemo(() => monthRange(fromMonth, toMonth), [fromMonth, toMonth]);
   const valid = months.length > 0;
@@ -71,7 +74,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
       to,
       projectId: g?.project_id ?? projectId,
       memberId: g && by === "member" ? g.key : "",
-      list: g && by === "module" ? { id: g.key.startsWith("none-") ? "none" : g.key, name: label(g) } : null,
+      listId: g && by === "module" ? (g.key.startsWith("none-") ? "none" : g.key) : "",
     });
 
   const exportCSV = () => {
@@ -88,15 +91,15 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
       <div className="flex flex-wrap items-end gap-3 [&_input]:h-9">
         <label className="space-y-1">
           <span className="block text-13 text-secondary">{t("report.month_from")}</span>
-          <Input type="month" name="from_month" value={fromMonth} max={toMonth} onChange={(e) => e.target.value && setFromMonth(e.target.value)} />
+          <Input type="month" name="from_month" value={fromMonth} max={toMonth} onChange={(e) => e.target.value && setFilters({ from_month: e.target.value })} />
         </label>
         <label className="space-y-1">
           <span className="block text-13 text-secondary">{t("report.month_to")}</span>
-          <Input type="month" name="to_month" value={toMonth} min={fromMonth} onChange={(e) => e.target.value && setToMonth(e.target.value)} />
+          <Input type="month" name="to_month" value={toMonth} min={fromMonth} onChange={(e) => e.target.value && setFilters({ to_month: e.target.value })} />
         </label>
         <label className="space-y-1">
           <span className="block text-13 text-secondary">{t("report.project")}</span>
-          <select name="summary_project" className={selectClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <select name="summary_project" className={selectClass} value={projectId} onChange={(e) => setFilters({ summary_project: e.target.value })}>
             <option value="">{t("report.all")}</option>
             {joinedProjectIds.map((id) => (
               <option key={id} value={id}>
@@ -107,7 +110,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
         </label>
         <label className="space-y-1">
           <span className="block text-13 text-secondary">{t("report.group_by")}</span>
-          <select name="group_by" className={selectClass} value={by} onChange={(e) => setBy(e.target.value as TSummaryBy)}>
+          <select name="group_by" className={selectClass} value={by} onChange={(e) => setFilters({ by: e.target.value })}>
             <option value="project">{t("report.by_client")}</option>
             <option value="member">{t("report.by_member")}</option>
             <option value="module">{t("report.by_list")}</option>

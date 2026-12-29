@@ -11,12 +11,12 @@ import useSWR from "swr";
 import { CalendarClock, Lock } from "../ui/icons";
 import { useT } from "../i18n";
 import { createBatcher } from "../lib/batcher";
+import { untilNextMinute } from "../lib/refresh";
 import { Tooltip } from "../plane";
 import { dependencyService } from "./service";
 import type { TDependencyStatus } from "./service";
 
 const load = createBatcher<TDependencyStatus | null>((ws, projectId, ids) => dependencyService.batch(ws, projectId, ids), null);
-const REFRESH_MS = 60_000; // un bloqueo se suelta cuando cambia OTRA tarea: se revisa cada minuto
 
 type Props = { projectId: string | null; issueId: string; version: string };
 
@@ -26,7 +26,8 @@ export const DependencyChip = observer(function DependencyChip({ projectId, issu
   const { data } = useSWR(
     workspaceSlug && projectId ? ["mawesi-dependency", workspaceSlug, projectId, issueId, version] : null,
     () => load(workspaceSlug!, projectId!, issueId),
-    { revalidateOnFocus: false, shouldRetryOnError: false, refreshInterval: REFRESH_MS }
+    // Un bloqueo se suelta cuando cambia OTRA tarea: se revisa cada minuto.
+    { revalidateOnFocus: false, shouldRetryOnError: false, refreshInterval: () => untilNextMinute() }
   );
   if (!data) return null;
   const blocked = data.blocked_by.length > 0;

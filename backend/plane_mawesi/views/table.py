@@ -7,7 +7,8 @@ Un solo pedido arma todo en el servidor (Plane no trae los campos propios en sus
 import collections
 import uuid
 
-from django.db.models import Sum
+from django.db.models import CharField, F, Q, Sum, Value
+from django.db.models.functions import Cast, Concat
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -21,10 +22,12 @@ from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES, _props
 
 MAX_ROWS = 3000
 CLOSED_GROUPS = ("completed", "cancelled")
+# El orden del flujo, como lo dibuja Plane: primero el grupo y después `sequence`.
+GROUP_ORDER = {g: i for i, g in enumerate(("backlog", "unstarted", "started", "completed", "cancelled"))}
 
 
 class ProjectTableEndpoint(PlaneSessionAPIView):
-    """GET ?module=<uuid>&closed=1 → {rows, truncated, states, properties}."""
+    """GET ?module=<uuid>&closed=1&search=<texto> → {rows, truncated, states, properties}."""
 
     def get(self, request, slug, project_id):
         if services.project_role(request.user, slug, project_id) not in READ_ROLES:
@@ -39,6 +42,10 @@ class ProjectTableEndpoint(PlaneSessionAPIView):
             except ValueError:
                 return Response({"error": "Módulo inválido."}, status=status.HTTP_400_BAD_REQUEST)
             qs = qs.filter(issue_module__module_id=module, issue_module__deleted_at__isnull=True)
+        search = request.GET.get("search", "").replace("\x00", "").strip()[:200]
+        if search:  # nombre o código (TQ-123), igual que busca la pantalla cuando tiene todas las filas
+            code = Concat(F("project__identifier"), Value("-"), Cast("sequence_id", CharField()), output_field=CharField())
+            qs = qs.annotate(code=code).filter(Q(name__icontains=search) | Q(code__icontains=search))
         issues = list(
             qs.order_by("-sequence_id")
             .values("id", "sequence_id", "name", "state_id", "priority", "start_date", "target_date", "parent_id")[: MAX_ROWS + 1]
@@ -77,8 +84,10 @@ class ProjectTableEndpoint(PlaneSessionAPIView):
             for i in issues
         ]
         states = {
-            str(s["id"]): {"name": s["name"], "color": s["color"], "group": s["group"]}
-            for s in State.objects.filter(project_id=project_id).values("id", "name", "color", "group")
+            str(s["id"]): {"name": s["name"], "color": s["color"], "group": s["group"], "order": order}
+            for order, s in enumerate(sorted(
+                State.objects.filter(project_id=project_id).values("id", "name", "color", "group", "sequence"),
+                key=lambda s: (GROUP_ORDER.get(s["group"], len(GROUP_ORDER)), s["sequence"])))
         }
         properties = [
             {"id": str(p.id), "name": p.name, "type": p.type,

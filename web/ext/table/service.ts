@@ -32,7 +32,8 @@ export type TTableProperty = {
 export type TTable = {
   rows: TTableRow[];
   truncated: boolean;
-  states: Record<string, { name: string; color: string; group: string }>;
+  /** `order`: lugar en el flujo del proyecto (el de Plane). */
+  states: Record<string, { name: string; color: string; group: string; order: number }>;
   properties: TTableProperty[];
 };
 
@@ -41,7 +42,7 @@ class TableService extends APIService {
     super(API_BASE_URL);
   }
 
-  async table(ws: string, projectId: string, params: { module?: string; closed?: "1" }): Promise<TTable> {
+  async table(ws: string, projectId: string, params: { module?: string; closed?: "1"; search?: string }): Promise<TTable> {
     const r = await this.get(`/api/mawesi/workspaces/${ws}/projects/${projectId}/table/`, { params });
     return r?.data;
   }

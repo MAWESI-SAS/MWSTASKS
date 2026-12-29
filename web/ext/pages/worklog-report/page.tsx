@@ -3,15 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * Reporte de horas del workspace: pestaña "Detalle" (filtros, resumen y tabla) y "Por mes" (tablero para facturar).
- * La pestaña va en la URL (?vista=mes) para poder compartirla. Ambas exportan CSV.
+ * La pestaña (?vista=mes) y los filtros van en la URL: se pueden compartir y siguen ahí al volver de una tarea.
+ * Ambas exportan CSV.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { observer } from "mobx-react";
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams } from "react-router";
 import useSWR from "swr";
 import { Download, X } from "../../ui/icons";
 import { useT } from "../../i18n";
-import { Button, Input, PageHead, useProject } from "../../plane";
+import { useUrlFilters } from "../../lib/use-url-filters";
+import { Button, Input, PageHead, useModule, useProject } from "../../plane";
 import { downloadCSV, reportToCSV } from "../../worklog/csv";
 import { formatMinutes, todayISO } from "../../worklog/format";
 import { worklogReportService } from "../../worklog/service";
@@ -42,26 +44,19 @@ const WorklogReportPage = observer(function WorklogReportPage() {
   const t = useT();
   const { workspaceSlug = "" } = useParams();
   const { joinedProjectIds, getProjectById } = useProject();
-  const [from, setFrom] = useState(firstOfMonth());
-  const [to, setTo] = useState(todayISO());
-  const [projectId, setProjectId] = useState("");
-  const [pickedMember, setMemberId] = useState("");
-  const [list, setList] = useState<TDrill["list"]>(null);
-  const [params, setParams] = useSearchParams();
+  const { getModuleById } = useModule();
+  const [params, setFilters] = useUrlFilters();
+  const from = params.get("from") ?? firstOfMonth();
+  const to = params.get("to") ?? todayISO();
+  const projectId = params.get("project") ?? "";
+  const pickedMember = params.get("member") ?? "";
+  const listId = params.get("list") ?? "";
   const monthly = params.get("vista") === "mes";
-  const setMonthly = (on: boolean) => setParams(on ? { vista: "mes" } : {}, { replace: true });
-  const openDetail = (d: TDrill) => {
-    setFrom(d.from);
-    setTo(d.to);
-    setProjectId(d.projectId);
-    setMemberId(d.memberId);
-    setList(d.list);
-    setMonthly(false);
-  };
+  const openDetail = (d: TDrill) => setFilters({ vista: null, from: d.from, to: d.to, project: d.projectId, member: d.memberId, list: d.listId });
 
   const { data, error, isLoading, mutate } = useSWR(
-    workspaceSlug && !monthly ? ["mawesi-report", workspaceSlug, from, to, projectId, list?.id] : null,
-    () => worklogReportService.report(workspaceSlug, { from, to, ...(projectId ? { project_id: projectId } : {}), ...(list ? { module_id: list.id } : {}) })
+    workspaceSlug && !monthly ? ["mawesi-report", workspaceSlug, from, to, projectId, listId] : null,
+    () => worklogReportService.report(workspaceSlug, { from, to, ...(projectId ? { project_id: projectId } : {}), ...(listId ? { module_id: listId } : {}) })
   );
 
   const allRows = data?.rows ?? [];
@@ -89,7 +84,7 @@ const WorklogReportPage = observer(function WorklogReportPage() {
               type="button"
               role="tab"
               aria-selected={monthly === on}
-              onClick={() => setMonthly(on)}
+              onClick={() => setFilters({ vista: on ? "mes" : null })}
               className={`rounded px-3 py-1 text-13 ${monthly === on ? "bg-layer-1 font-medium text-primary" : "text-secondary hover:text-primary"}`}
               data-mawesi={on ? "report-tab-monthly" : "report-tab-detail"}
             >
@@ -104,18 +99,15 @@ const WorklogReportPage = observer(function WorklogReportPage() {
             <div className="flex flex-wrap items-end gap-3 [&_input]:h-9">
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.from")}</span>
-                <Input type="date" name="from" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+                <Input type="date" name="from" value={from} max={to} onChange={(e) => setFilters({ from: e.target.value })} />
               </label>
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.to")}</span>
-                <Input type="date" name="to" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+                <Input type="date" name="to" value={to} min={from} onChange={(e) => setFilters({ to: e.target.value })} />
               </label>
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.project")}</span>
-                <select name="project" className={selectClass} value={projectId} onChange={(e) => {
-                    setProjectId(e.target.value);
-                    setList(null);
-                  }}>
+                <select name="project" className={selectClass} value={projectId} onChange={(e) => setFilters({ project: e.target.value, list: null })}>
                   <option value="">{t("report.all")}</option>
                   {joinedProjectIds.map((id) => (
                     <option key={id} value={id}>
@@ -126,7 +118,7 @@ const WorklogReportPage = observer(function WorklogReportPage() {
               </label>
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.person")}</span>
-                <select name="member" className={selectClass} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+                <select name="member" className={selectClass} value={memberId} onChange={(e) => setFilters({ member: e.target.value })}>
                   <option value="">{t("report.all")}</option>
                   {members.map(([id, name]) => (
                     <option key={id} value={id}>
@@ -135,15 +127,15 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                   ))}
                 </select>
               </label>
-              {list && (
+              {listId && (
                 <button
                   type="button"
-                  onClick={() => setList(null)}
+                  onClick={() => setFilters({ list: null })}
                   title={t("report.clear_list")}
                   className="flex h-9 max-w-72 items-center gap-1 rounded-md border border-subtle bg-layer-1 px-2 text-13"
                   data-mawesi="report-list"
                 >
-                  <span className="truncate">{list.name}</span>
+                  <span className="truncate">{listId === "none" ? t("report.no_list") : (getModuleById(listId)?.name ?? "…")}</span>
                   <X className="size-3.5 shrink-0" />
                 </button>
               )}
@@ -196,9 +188,9 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                                 <span className="text-tertiary">({t("report.deleted")})</span>
                               </span>
                             ) : (
-                              <a href={`/${workspaceSlug}/browse/${r.project_identifier}-${r.issue_sequence}/`} className="hover:underline">
+                              <Link to={`/${workspaceSlug}/browse/${r.project_identifier}-${r.issue_sequence}/`} className="hover:underline">
                                 <span className="text-secondary">{r.project_identifier}-{r.issue_sequence}</span> <span className="truncate">{r.issue_name}</span>
-                              </a>
+                              </Link>
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">{r.member_name}</td>

@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import useSWR from "swr";
+import useSWR, { mutate as mutateCache } from "swr";
 import { AlarmClock } from "../../ui/icons";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
@@ -20,6 +20,7 @@ import {
   TOAST_TYPE, setToast, useModule, useUserPermissions,
 } from "../../plane";
 import { PRIORITIES, slaService } from "../../sla/service";
+import { hasSlaKey } from "../../sla/use-sla";
 import type { TSlaPolicy } from "../../sla/service";
 import { MawesiConfirm } from "../../ui/confirm";
 import { LoadError } from "../../ui/load-error";
@@ -86,6 +87,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
     setSaving(true);
     try {
       await mutate(await slaService.savePolicy(workspaceSlug, projectId, form), { revalidate: false });
+      void mutateCache(hasSlaKey(workspaceSlug, projectId), true, { revalidate: false });
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("sla.saved") });
     } catch (err: unknown) {
       setError(apiError(err, t("worklog.error")));
@@ -99,6 +101,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
     try {
       await slaService.removePolicy(workspaceSlug, projectId);
       await mutate(null, { revalidate: false });
+      void mutateCache(hasSlaKey(workspaceSlug, projectId), false, { revalidate: false });
       setConfirm(false);
     } catch {
       setToast({ type: TOAST_TYPE.ERROR, title: t("worklog.error") });
