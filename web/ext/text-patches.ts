@@ -74,7 +74,57 @@ export const TEXT_PATCHES: TextPatch[] = [
     file: "apps/web/components/issues/issue-detail/issue-activity/activity/actions/helpers/issue-creator.tsx",
     rules: [['|| "Plane"', `|| "${PRODUCT_NAME}"`]],
   },
-  { file: "apps/web/components/issues/issue-detail/sidebar-sections.tsx", rules: [['? "Plane"', `? "${PRODUCT_NAME}"`], ['"MMM d, yyyy h:mma"', '"PPp"']] },
+  // Además (detalle de la tarea): sin el título "Propiedades", un solo grupo "Detalles" y la autoría en un renglón.
+  {
+    file: "apps/web/components/issues/issue-detail/sidebar-sections.tsx",
+    rules: [
+      ['? "Plane"', `? "${PRODUCT_NAME}"`],
+      ['"MMM d, yyyy h:mma"', '"PPp"'],
+      [/<div className="flex w-full items-center justify-between gap-2">\s*<h5[\s\S]*?<\/div>/, ""],
+      [
+        /<div className="w-full border-t border-subtle" \/>\s*<IssueDetailSidebarGroup label=\{t\("common\.project_structure"\)\}>([\s\S]*?)<\/IssueDetailSidebarGroup>/,
+        '<div className="-mt-3 grid gap-x-6 gap-y-2 @lg:grid-cols-2">$1</div>',
+      ],
+      [
+        /<div className=\{cn\("flex flex-col gap-1 py-6"[\s\S]*?\n        <\/div>/,
+        '<p className="border-t border-subtle pt-4 text-caption-md-regular text-tertiary" data-mawesi="audit">{auditRows.map((row) => row.text).join(". ")}</p>',
+      ],
+    ],
+  },
+  // El grupo "Detalles", con el título como los demás bloques y en dos columnas donde entra (vista rápida). La medida es
+  // la de la columna, no la de la pantalla.
+  {
+    file: "apps/web/components/issues/issue-detail/sidebar-group.tsx",
+    rules: [
+      ['className="flex flex-col gap-2"', 'className="grid gap-x-6 gap-y-2 @lg:grid-cols-2"'],
+      ['className="flex flex-col gap-4"', 'className="flex flex-col gap-2"'],
+      ["py-1 text-caption-md-semibold text-primary", "py-1 text-body-xs-medium text-primary"],
+    ],
+  },
+  // Estado, prioridad, personas y fechas: en la vista rápida las fechas se cortaban ("28 dic…"). Letra de 13 px y sin el
+  // lugar que Plane guarda para la flecha que solo se ve al pasar el mouse.
+  {
+    file: "apps/web/components/issues/issue-detail/detail-meta-row.tsx",
+    rules: [
+      ['variant="select-ghost-lg"', 'variant="select-ghost-md"'],
+      ['className="flex w-full flex-wrap items-center gap-y-2 rounded-lg py-0.5 ', 'className="flex w-full flex-wrap items-center gap-y-2 rounded-lg py-0.5 [&_button_.ms-auto]:hidden '],
+    ],
+  },
+  // "Cancelar suscripción" tapaba el código de la tarea en el celular.
+  {
+    file: "apps/web/components/issues/issue-detail/subscription.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['t("common.actions.unsubscribe") : t("common.actions.subscribe")', 'tPlane("Unsubscribe") : tPlane("Subscribe")'],
+    ],
+  },
+  {
+    file: "apps/web/components/issues/issue-update-status.tsx",
+    rules: [
+      ['import type { TNameDescriptionLoader } from "@plane/types";', 'import type { TNameDescriptionLoader } from "@plane/types";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['"Saving..." : "Saved"', 'tPlane("Saving...") : tPlane("Saved")'],
+    ],
+  },
 
   // ---- Logo con imagen ----
   // El selector de proyecto de Plane toma `Logo` de un archivo interno de su paquete: se le da el nuestro.
@@ -83,6 +133,9 @@ export const TEXT_PATCHES: TextPatch[] = [
     rules: [
       [/import \{ \w+ as Logo \} from "\.\.\/logo-[^"]+";/, 'import { Logo } from "@mawesi/logo";'],
       ['DEFAULT_DATE_FORMAT_TOKEN = "MMM dd, yyyy"', 'DEFAULT_DATE_FORMAT_TOKEN = "PP"'], // ver "Idioma"
+      // El calendario no mira el idioma de date-fns: hay que pasárselo (meses y días de la semana).
+      ['import { format } from "date-fns";', 'import { format, getDefaultOptions } from "date-fns";'],
+      ["jsx(Calendar, {", "jsx(Calendar, { locale: getDefaultOptions().locale,"],
     ],
   },
 
@@ -113,6 +166,52 @@ export const TEXT_PATCHES: TextPatch[] = [
   },
   { file: "apps/web/components/settings/workspace/sidebar/header.tsx", rules: [[">Workspace settings<", '>{t("workspace_settings.label")}<']] },
   { file: "apps/web/components/settings/mobile/nav.tsx", rules: [['aria-label="Toggle settings menu"', 'aria-label={t("settings")}']] },
+
+  // ---- Detalle de la tarea ----
+  // La descripción entera: Plane la corta a 140 px. Los ciclos piden su propio alto y siguen igual.
+  { file: "apps/web/components/issues/issue-detail/description-overflow.tsx", rules: [["maxHeight = 140", "maxHeight = Infinity"]] },
+  // Comentarios primero, con cuántos hay. Quien ya eligió otra pestaña la conserva (Plane la guarda en el navegador).
+  {
+    file: "apps/web/components/issues/issue-detail/issue-activity/root.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { useCommentCount } from "@mawesi/detail";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['DEFAULT_ACTIVITY_TAB: TActivityTabKey = "all"', 'DEFAULT_ACTIVITY_TAB: TActivityTabKey = "comment"'],
+      [
+        /\{ key: "all", label: t\("common\.all"\) \},\s*\{ key: "activity", label: t\("common\.activity"\) \},\s*\{ key: "comment", label: t\("common\.comments"\) \},/,
+        '{ key: "comment", label: t("common.comments") + useCommentCount(issueId) }, { key: "activity", label: tPlane("Activity") }, { key: "all", label: t("common.all") },',
+      ],
+      ['<div className="py-8">', '<div className="scroll-mt-2 py-8" data-mawesi-section="activity">'],
+    ],
+  },
+  // Adjuntos en grilla: primero las imágenes (miniaturas, ver overrides/issues/attachment-list-item.tsx).
+  {
+    file: "apps/web/components/issues/attachment/attachment-item-list.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { imagesFirst } from "@mawesi/detail";'],
+      ["attachment: { getAttachmentsByIssueId },", "attachment: { getAttachmentsByIssueId, getAttachmentById },"],
+      ["= getAttachmentsByIssueId(issueId);", "= imagesFirst(getAttachmentsByIssueId(issueId), getAttachmentById);"],
+      ["className={`relative flex flex-col ${", "className={`relative grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 ${"],
+    ],
+  },
+  // Los botones de la barra dicen qué hacen: Plane muestra relación, enlace y adjuntar solo con el ícono.
+  {
+    file: "apps/web/components/issues/issue-detail-widgets/action-buttons.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['label={t("issue.add.sub_issue")}', 'label={tPlane("Add subtask")}'],
+      ['icon={<RelationsOutline className="size-3.5 shrink-0" />}', 'icon={<><RelationsOutline className="size-3.5 shrink-0" /><span className="text-13">{tPlane("Relation")}</span></>}'],
+      ['aria-label={t("issue.add.link")}', 'label={tPlane("Link")}'],
+      ['aria-label={t("common.attach")}', 'label={tPlane("Attach")}'],
+    ],
+  },
+  // "Agregar elemento de trabajo padre" se salía de la columna.
+  {
+    file: "apps/web/components/issues/issue-detail/parent-select.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['<span className="grow text-left text-body-xs-regular text-placeholder">{t("issue.add.parent")}</span>', '<span className="min-w-0 grow truncate text-left text-body-xs-regular text-placeholder">{tPlane("Add parent")}</span>'],
+    ],
+  },
 
   // ---- Diseño ----
   // Tablero: columnas de 336px (en 1440px entraban 3 de 7). 280px y las vacías de 200px (siguen recibiendo tarjetas).

@@ -24,6 +24,7 @@ checks = {}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 1440, "height": 1000})
+    pg.add_init_script("localStorage.getItem('issue_activity_active_tab') || localStorage.setItem('issue_activity_active_tab', '\"all\"')")  # historial a la vista
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)
@@ -73,6 +74,7 @@ with sync_playwright() as p:
     type_row = panel.locator('[data-mawesi-field="__type"]')
     expect(type_row).to_have_attribute("data-type", f"Mejora {STAMP}", timeout=15000)
     checks["tipo_por_lista"] = type_row.get_attribute("data-source") == "list"
+    panel.locator("[data-mawesi=fields-toggle]").click()  # los vacíos vienen plegados
     shown = lambda: [n for n in FIELDS if panel.locator(f'[data-mawesi-field="{n}"]').count() == 1]
     checks["solo_campos_del_tipo"] = shown() == ["Estado Mejora", "Gerencia"]
     pg.screenshot(path=f"{OUT}/tipos-tarea-mejora.png")

@@ -20,6 +20,7 @@ checks = {}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 1440, "height": 900}, locale="es-CO")
+    pg.add_init_script("localStorage.getItem('issue_activity_active_tab') || localStorage.setItem('issue_activity_active_tab', '\"all\"')")  # historial a la vista
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)
@@ -33,6 +34,7 @@ with sync_playwright() as p:
     pg.goto(f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/", wait_until="networkidle"); pg.wait_for_timeout(2000)
     panel = pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=estimate-panel]")
     expect(panel).to_be_visible(timeout=15000)
+    panel.locator("[data-mawesi=estimate-edit]").click()
     panel.locator("input[name=estimate-original]").fill("4h")
     panel.locator("input[name=estimate-original]").press("Enter")
     expect(panel.locator("[data-mawesi=estimate-summary]")).to_be_visible(timeout=10000)
@@ -42,7 +44,10 @@ with sync_playwright() as p:
     # 2. Horas registradas: el restante baja solo (4 h − 1 h 30 min)
     assert call("POST", f"{mw}/worklogs/", {"duration_minutes": 90, "date": pg.evaluate("new Date().toISOString().slice(0,10)")})["status"] == 201
     pg.reload(wait_until="networkidle"); pg.wait_for_timeout(2000)
-    expect(panel.locator("[data-mawesi=estimate-completed]")).to_have_text("1 h 30 min", timeout=10000)
+    expect(panel.locator("[data-mawesi=worklog-total]")).to_have_text("1 h 30 min", timeout=10000)
+    expect(panel.locator("[data-mawesi=estimate-summary]")).to_contain_text("2 h 30 min", timeout=10000)
+    checks["cerrado_al_abrir_la_tarea"] = panel.locator("input").count() == 0
+    panel.locator("[data-mawesi=estimate-edit]").click()
     checks["restante_automatico"] = panel.locator("input[name=estimate-remaining]").get_attribute("placeholder") == "2 h 30 min"
     checks["historial"] = pg.locator("[data-mawesi=estimate-activity]").count() == 1
 

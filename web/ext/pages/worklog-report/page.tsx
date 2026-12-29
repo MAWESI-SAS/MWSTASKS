@@ -139,7 +139,7 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                   <X className="size-3.5 shrink-0" />
                 </button>
               )}
-              <div className="ml-auto">
+              <div className="ml-auto flex h-9 items-center">
                 <Button type="button" variant="secondary" size="lg" prependIcon={<Download />} onClick={exportCSV} disabled={!rows.length} data-mawesi="report-export">
                   {t("report.export")}
                 </Button>

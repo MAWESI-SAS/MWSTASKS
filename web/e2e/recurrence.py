@@ -38,6 +38,7 @@ with sync_playwright() as p:
 
     # 1. Detalle → "Repetir esta tarea": cada semana, al completarla
     pg.goto(f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/", wait_until="networkidle"); pg.wait_for_timeout(2500)
+    pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=detail-menu]").click()  # menú "⋯"
     pg.locator("[data-mawesi=recurrence-set]").click()
     dlg = pg.locator("[data-mawesi=recurrence-dialog]")
     expect(dlg).to_be_visible(timeout=5000)
@@ -72,6 +73,8 @@ with sync_playwright() as p:
         # 4. Dejar de repetir
         pg.locator("[data-mawesi=recurrence-edit]").click()
         pg.locator("[data-mawesi=recurrence-remove]").click()
+        expect(pg.locator("[data-mawesi=recurrence-summary]")).to_have_count(0, timeout=10000)
+        pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=detail-menu]").click()
         expect(pg.locator("[data-mawesi=recurrence-set]")).to_be_visible(timeout=10000)
         checks["quitada"] = call("GET", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{nxt['id']}/recurrence/")["data"]["recurrence"] is None
     b.close()

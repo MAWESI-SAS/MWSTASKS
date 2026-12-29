@@ -61,7 +61,7 @@ export const TimerButton = ({ workspaceSlug, projectId, issueId, onStopped }: Pr
         disabled={busy}
         onClick={toggle}
         data-mawesi={here ? "timer-stop" : "timer-start"}
-        className={`flex items-center gap-1 rounded-md px-1 py-1 text-13 disabled:opacity-50 ${
+        className={`flex h-7 items-center gap-1 rounded-md border border-subtle px-1.5 text-13 disabled:opacity-50 ${
           here ? "font-medium text-danger-primary hover:bg-layer-1" : "text-secondary hover:bg-layer-1 hover:text-primary"
         }`}
       >

@@ -91,6 +91,7 @@ with sync_playwright() as p:
 
     # 3. Tarea existente → "Agregar subtareas de una plantilla"
     pg.goto(f"{BASE}/{WS}/browse/CQA-{old['sequence_id']}/", wait_until="networkidle"); pg.wait_for_timeout(2500)
+    pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=detail-menu]").click()  # menú "⋯"
     pg.locator("[data-mawesi=template-subtasks]").click()
     dlg = pg.locator("[data-mawesi=template-dialog]")
     expect(dlg).to_be_visible(timeout=5000)

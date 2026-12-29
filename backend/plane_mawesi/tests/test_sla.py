@@ -57,6 +57,12 @@ def test_tiempo_en_cada_estado():
     assert [(r["state"], r["minutes"]) for r in out] == [("Todo", 60), ("In Progress", 120), ("Done", 60)]
 
 
+def test_el_tiempo_habil_nunca_supera_al_total():
+    start = bog(2026, 10, 19, 9, 0)
+    [row] = S.time_in_states(created_at=start, current_state="Todo", now=start + dt.timedelta(minutes=12, seconds=40), cal=CAL, changes=[])
+    assert (row["business_minutes"], row["minutes"]) == (12, 12)
+
+
 def url(ws, project, tail=""):
     return f"/api/mawesi/workspaces/{ws.slug}/projects/{project.id}/{tail}"
 

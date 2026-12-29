@@ -12,6 +12,7 @@ export { setToast } from "@plane/blocks/toast";
 export { Breadcrumbs } from "@plane/blocks/breadcrumb";
 export { Header } from "@plane/blocks/layout";
 export { Icon } from "@makeplane/propel/components/icon";
+export { AttachOutline, ChatOutline } from "@makeplane/propel/icons";
 export { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
 // Librería de diálogos sobre la que Plane arma los suyos (misma versión que Plane).
 export { Dialog } from "@base-ui/react/dialog";
@@ -50,7 +51,8 @@ export { PrioritySelect } from "@/components/dropdowns/priority/priority-select"
 export { DateSelect } from "@plane/blocks/property-select";
 export { IssueService } from "@/services/issue/issue.service";
 export { ModuleService } from "@/services/module.service";
-export { getDate, renderFormattedPayloadDate } from "@plane/utils";
+export { getDate, getFileURL, renderFormattedPayloadDate } from "@plane/utils";
+export { useLocalStorage } from "@plane/hooks";
 export { IssueActivityBlockComponent } from "@/components/issues/issue-detail/issue-activity/activity/actions";
 export { useProject } from "@/hooks/store/use-project";
 export { useModule } from "@/hooks/store/use-module";

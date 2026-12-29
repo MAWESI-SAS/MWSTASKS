@@ -9,6 +9,11 @@ export const REPLACEMENTS: Record<string, string> = {
   "components/issues/peek-overview/properties": "overrides/issues/peek-overview-properties.tsx",
   "components/issues/issue-detail/sidebar": "overrides/issues/issue-detail-sidebar.tsx",
   "components/issues/issue-detail/issue-activity/activity/activity-list": "overrides/issues/activity-list.tsx",
+  // Enlaces "4 adjuntos · 3 comentarios" al lado del código de la tarea
+  "components/issues/issue-type-switcher": "overrides/issues/issue-type-switcher.tsx",
+  // Imágenes adjuntas en miniatura, y un bloque con nombre adonde llega el enlace
+  "components/issues/attachment/attachment-list-item": "overrides/issues/attachment-list-item.tsx",
+  "components/issues/issue-detail-widgets/attachments/root": "overrides/issues/attachments-collapsible.tsx",
   "components/workspace/sidebar/helper": "overrides/workspace/sidebar-helper.tsx",
   // Parecido a ClickUp: "Tabla" + árbol Carpeta > Lista en el menú, y horas en las tarjetas
   "components/workspace/sidebar/project-navigation": "overrides/workspace/project-navigation.tsx",

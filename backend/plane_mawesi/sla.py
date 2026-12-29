@@ -145,7 +145,9 @@ def time_in_states(*, created_at: dt.datetime, current_state: str, changes: Iter
     out = {}
     for name, a, b in segments:
         row = out.setdefault(name or "?", {"state": name or "?", "minutes": 0, "business_minutes": 0, "visits": 0})
-        row["minutes"] += max(0, int((b - a).total_seconds() // 60))
-        row["business_minutes"] += cal.minutes_between(a, b)
+        minutes = max(0, int((b - a).total_seconds() // 60))
+        row["minutes"] += minutes
+        # minutes_between redondea y esto corta: sin el tope, 12 min 40 s daban "hábil 13, total 12".
+        row["business_minutes"] += min(cal.minutes_between(a, b), minutes)
         row["visits"] += 1
     return list(out.values())

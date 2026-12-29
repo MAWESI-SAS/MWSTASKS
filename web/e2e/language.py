@@ -58,6 +58,8 @@ with sync_playwright() as p:
         ok(f"menu_{lang}", lambda: expect(pg.locator("#main-sidebar").get_by_text(side, exact=True).first).to_be_visible())
         ok(f"miga_{lang}", lambda: expect(pg.get_by_role("link", name=crumb).first).to_be_visible())
         pg.screenshot(path=f"{OUT}/idioma-detalle-{lang}.png")
+        pg.locator("[data-testid=work-item-due-date-select]").first.click()
+        ok(f"calendario_{lang}", lambda: expect(pg.get_by_role("grid").first).to_contain_text("lu" if lang == "es" else "Mo", timeout=8000))
         pg.goto(fields, wait_until="domcontentloaded")
         ok(f"ajustes_{lang}", lambda: [expect(pg.get_by_role("link", name=n, exact=True).first).to_be_visible(timeout=20000) for n in own])
 

@@ -2,8 +2,8 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Textos que Plane escribió en inglés dentro del código, sin pasar por sus traducciones (pantallas de acceso).
- * text-patches.ts envuelve cada uno con tPlane(). Si Plane cambia un texto y no está acá, se ve en inglés: no se rompe.
+ * Textos que Plane escribió en inglés dentro del código, sin pasar por sus traducciones (pantallas de acceso), y los
+ * nombres más cortos del detalle de la tarea. text-patches.ts envuelve cada uno con tPlane(). Si Plane cambia un texto y no está acá, se ve en inglés: no se rompe.
  */
 import { PRODUCT_NAME } from "./brand/brand";
 import { isSpanish } from "./i18n";
@@ -26,6 +26,17 @@ const ES: Record<string, string> = {
   " and ": " y la ",
   "Privacy Policy": "Política de privacidad",
   or: "o",
+  // Detalle de la tarea
+  Activity: "Historial",
+  "Add parent": "Agregar padre",
+  "Add subtask": "Agregar subtarea",
+  Relation: "Relación",
+  Link: "Enlace",
+  Attach: "Adjuntar",
+  "Saving...": "Guardando…",
+  Saved: "Guardado",
+  Subscribe: "Seguir",
+  Unsubscribe: "Dejar de seguir",
 };
 
 export const tPlane = <T,>(text: T): T => (typeof text === "string" && isSpanish() ? ((ES[text] ?? text) as T) : text);

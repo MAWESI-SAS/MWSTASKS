@@ -56,12 +56,14 @@ with sync_playwright() as p:
     checks["chip_en_plazo"] = chip.first.get_attribute("data-status") == "on_track" and re.search(r"Quedan|Left", chip.first.inner_text()) is not None
     pg.screenshot(path=f"{OUT}/sla-chip.png")
 
-    # 3. Panel "Tiempo y SLA" en el detalle
+    # 3. El detalle: el plazo arriba de la columna y el tiempo por estado más abajo
     pg.goto(f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/", wait_until="networkidle"); pg.wait_for_timeout(2500)
-    panel = pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=sla-panel]")
-    expect(panel).to_be_visible(timeout=15000)
-    checks["panel_sla"] = panel.locator("[data-status=on_track]").count() == 1
-    checks["panel_tiempo_por_estado"] = panel.locator("[data-mawesi=sla-state]").count() >= 1
+    panel = pg.locator("[data-mawesi=sidebar-panel]")
+    expect(panel.locator("[data-mawesi=sla-deadline]")).to_be_visible(timeout=15000)
+    checks["panel_sla"] = panel.locator("[data-mawesi=sla-deadline] [data-status=on_track]").count() == 1
+    first = panel.locator("[data-mawesi=detail-panels] > *").first
+    checks["plazo_primero"] = first.get_attribute("data-mawesi") == "sla-deadline"
+    checks["panel_tiempo_por_estado"] = panel.locator("[data-mawesi=state-times] [data-mawesi=sla-state]").count() >= 1
     pg.screenshot(path=f"{OUT}/sla-panel.png")
 
     # 4. Si no se puede leer lo guardado, no se puede guardar (pisaría el SLA con los valores por defecto)

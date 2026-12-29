@@ -33,6 +33,7 @@ def until(fn, seconds=30):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 1440, "height": 900})
+    pg.add_init_script("localStorage.getItem('issue_activity_active_tab') || localStorage.setItem('issue_activity_active_tab', '\"all\"')")  # historial a la vista
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)

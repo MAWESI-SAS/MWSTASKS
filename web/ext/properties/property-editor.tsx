@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { ChevronDown, Pencil } from "../ui/icons";
 import { useT } from "../i18n";
 import { parseDecimal } from "../lib/number";
-import { TOAST_TYPE, setToast, useMember } from "../plane";
+import { DateSelect, TOAST_TYPE, getDate, renderFormattedPayloadDate, setToast, useMember, useUserProfile } from "../plane";
 import { Toggle } from "../ui/toggle";
 import { LinkChip } from "./link-chip";
 import type { TProperty, TValue } from "./service";
@@ -27,10 +27,13 @@ type Props = {
 
 /** Mismo aspecto que los botones "transparent-with-text" de las propiedades de Plane. */
 export const GHOST =
-  "h-7.5 w-full rounded-sm border-0 bg-transparent px-2 text-left text-body-xs-regular text-primary outline-none " +
+  "h-7.5 w-full rounded-sm border-0 bg-transparent px-2 text-left text-body-xs-regular outline-none " +
   "placeholder:text-placeholder hover:bg-layer-transparent-hover focus:bg-layer-transparent-hover disabled:cursor-not-allowed";
 
-/** Texto, URL, número y fecha: se guarda al salir del campo o con Enter. */
+/** Un valor va en el color del texto; "Agregar valor", en gris, igual en todos los tipos de campo. */
+const tone = (hasValue: boolean) => (hasValue ? "text-primary" : "text-placeholder");
+
+/** Texto, URL y número: se guarda al salir del campo o con Enter. */
 function TextLike({ prop, value, disabled, label, onSave, autoFocus, onDone }: Props & { autoFocus?: boolean; onDone?: () => void }) {
   const t = useT();
   const [draft, setDraft] = useState(value == null ? "" : String(value));
@@ -50,7 +53,7 @@ function TextLike({ prop, value, disabled, label, onSave, autoFocus, onDone }: P
     } else if (String(next ?? "") !== String(value ?? "")) onSave(next);
     onDone?.();
   };
-  const type = prop.type === "date" ? "date" : prop.type === "url" ? "url" : "text";
+  const type = prop.type === "url" ? "url" : "text";
   return (
     <input
       type={type}
@@ -70,9 +73,29 @@ function TextLike({ prop, value, disabled, label, onSave, autoFocus, onDone }: P
           setDraft(value == null ? "" : String(value));
         }
       }}
-      className={`${GHOST} ${type === "date" && !draft ? "text-placeholder" : ""}`}
+      className={`${GHOST} text-primary`}
       data-mawesi-input={prop.type}
     />
+  );
+}
+
+/** Fecha: el calendario de Plane, como Inicio y Vencimiento. El del navegador escribe "mm/dd/yyyy" en su propio idioma. */
+function DateField({ prop, value, disabled, label, onSave }: Props) {
+  const t = useT();
+  const { data: profile } = useUserProfile();
+  return (
+    <div role="group" aria-label={label ?? prop.name} className="w-full">
+      <DateSelect
+        value={getDate(typeof value === "string" ? value : null) ?? null}
+        onChange={(d) => onSave(d ? (renderFormattedPayloadDate(d) ?? null) : null)}
+        weekStartsOn={profile?.start_of_the_week}
+        variant="select-ghost-md"
+        className="w-full"
+        placeholder={t("fields.empty_value")}
+        disabled={disabled}
+        clearable
+      />
+    </div>
   );
 }
 
@@ -106,7 +129,7 @@ export function GhostSelect({ value, disabled, label, onSave, children, testId }
   return (
     <div className="group relative w-full">
       <select
-        className={`${GHOST} cursor-pointer appearance-none pr-6 ${value ? "" : "text-placeholder"}`}
+        className={`${GHOST} cursor-pointer appearance-none pr-6 ${tone(!!value)}`}
         disabled={disabled}
         aria-label={label}
         value={value}
@@ -148,12 +171,12 @@ function MultiSelect({ prop, value, disabled, label, onSave }: Props) {
         type="button"
         disabled={disabled}
         onClick={() => setOpen(!open)}
-        className={`${GHOST} flex items-center justify-between gap-1`}
+        className={`${GHOST} flex items-center justify-between gap-1 ${tone(names.length > 0)}`}
         aria-label={[label ?? prop.name, ...names].join(", ")}
         aria-expanded={open}
         data-mawesi-input="multi_select"
       >
-        <span className={`truncate ${names.length ? "" : "text-placeholder"}`}>{names.length ? names.join(", ") : t("fields.empty_value")}</span>
+        <span className="truncate">{names.length ? names.join(", ") : t("fields.empty_value")}</span>
         <ChevronDown className="hidden size-3.5 shrink-0 text-tertiary group-hover:inline" />
       </button>
       {open && (
@@ -214,6 +237,8 @@ export function PropertyEditor(props: Props) {
       return <MultiSelect {...props} />;
     case "member":
       return <MemberSelect {...props} />;
+    case "date":
+      return <DateField {...props} />;
     case "url":
       return <UrlField {...props} />;
     default:

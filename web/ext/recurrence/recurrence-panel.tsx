@@ -2,7 +2,7 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Panel "Repetir" del detalle de la tarea: muestra cada cuánto se repite y cuándo se crea la siguiente, y permite
+ * "Repetir" en el detalle de la tarea: muestra cada cuánto se repite y cuándo se crea la siguiente, y permite
  * configurarlo o quitarlo. La siguiente la crea el servidor (plane_mawesi/recurrence.py, cada minuto).
  */
 import { useEffect, useState } from "react";
@@ -31,56 +31,62 @@ const formatDay = (iso: string | null, locale: string) => {
 const summary = (r: TRecurrenceInput, t: ReturnType<typeof useT>) =>
   r.interval === 1 ? t(`rec.every.${r.frequency}` as TKey) : t(`rec.every_n.${r.frequency}` as TKey).replace("{n}", String(r.interval));
 
-export const RecurrencePanel = observer(function RecurrencePanel({ workspaceSlug, projectId, issueId, disabled }: Props) {
-  const t = useT();
-  const { issue } = useIssueDetail();
-  const current = issue.getIssueById(issueId);
-  // Se relee al cambiar estado o fechas: la próxima fecha y la ocurrencia vigente dependen de eso.
+/** Se relee al cambiar estado o fechas: la próxima fecha y la ocurrencia vigente dependen de eso. Usar en un `observer`. */
+export const useRecurrence = (workspaceSlug: string, projectId: string, issueId: string) => {
+  const current = useIssueDetail().issue.getIssueById(issueId);
   const version = `${current?.state_id ?? ""}|${current?.target_date ?? ""}|${current?.start_date ?? ""}`;
   const key = workspaceSlug && projectId && issueId ? ["mawesi-recurrence", workspaceSlug, projectId, issueId, version] : null;
-  const { data, mutate, isLoading } = useSWR(key, () => recurrenceService.read(workspaceSlug, projectId, issueId), { revalidateOnFocus: false });
-  const [open, setOpen] = useState(false);
-  const locale = t("rec.locale");
+  const swr = useSWR(key, () => recurrenceService.read(workspaceSlug, projectId, issueId), { revalidateOnFocus: false });
+  return { ...swr, hasDueDate: !!current?.target_date };
+};
 
-  if (isLoading || (!data && disabled)) return null;
+/** Ventana para configurar o quitar la repetición. La abren el menú "⋯" y el "Editar" del resumen. */
+export const RecurrenceEditor = observer(function RecurrenceEditor({ workspaceSlug, projectId, issueId, isOpen, onClose }: Omit<Props, "disabled"> & { isOpen: boolean; onClose: () => void }) {
+  const t = useT();
+  const { data, mutate, hasDueDate } = useRecurrence(workspaceSlug, projectId, issueId);
+  return (
+    <RecurrenceDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      value={data ?? null}
+      hasDueDate={hasDueDate}
+      onSave={async (input) => {
+        await mutate(await recurrenceService.write(workspaceSlug, projectId, issueId, input), { revalidate: false });
+        setToast({ type: TOAST_TYPE.SUCCESS, title: t("rec.saved") });
+      }}
+      onRemove={async () => {
+        await recurrenceService.remove(workspaceSlug, projectId, issueId);
+        await mutate(null, { revalidate: false });
+      }}
+    />
+  );
+});
+
+/** Resumen, solo si la tarea se repite. Para empezar a repetirla está el menú "⋯". */
+export const RecurrencePanel = observer(function RecurrencePanel({ disabled, ...ids }: Props) {
+  const t = useT();
+  const { data } = useRecurrence(ids.workspaceSlug, ids.projectId, ids.issueId);
+  const [open, setOpen] = useState(false);
+  if (!data) return null;
   return (
     <div data-mawesi="recurrence-panel" className="space-y-2">
       <h5 className="text-body-xs-medium">{t("rec.title")}</h5>
-      {data ? (
-        <div className="flex items-start gap-2 rounded-md border-[0.5px] border-subtle px-2 py-1.5 text-13" data-mawesi="recurrence-summary">
-          <Repeat className="mt-0.5 size-3.5 flex-shrink-0 text-tertiary" />
-          <div className="min-w-0 flex-1">
-            <div className="font-medium">{summary(data, t)}</div>
-            <div className="text-11 text-secondary">
-              {t(`rec.trigger.${data.trigger}` as TKey)}
-              {data.next_target && ` · ${t("rec.next_due")}: ${formatDay(data.next_target, locale)}`}
-            </div>
+      <div className="flex items-start gap-2 rounded-md border-[0.5px] border-subtle px-2 py-1.5 text-13" data-mawesi="recurrence-summary">
+        <Repeat className="mt-0.5 size-3.5 flex-shrink-0 text-tertiary" />
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">{summary(data, t)}</div>
+          <div className="text-11 text-secondary">
+            {t(`rec.trigger.${data.trigger}` as TKey)}
+            {data.next_target && ` · ${t("rec.next_due")}: ${formatDay(data.next_target, t("rec.locale"))}`}
           </div>
-          {!disabled && (
-            <button type="button" className="text-11 text-accent-primary hover:underline" onClick={() => setOpen(true)} data-mawesi="recurrence-edit">
-              {t("tpl.edit")}
-            </button>
-          )}
         </div>
-      ) : (
-        <Button type="button" variant="secondary" size="sm" prependIcon={<Repeat />} onClick={() => setOpen(true)} data-mawesi="recurrence-set">
-          {t("rec.set")}
-        </Button>
-      )}
-      <RecurrenceDialog
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        value={data ?? null}
-        hasDueDate={!!current?.target_date}
-        onSave={async (input) => {
-          await mutate(await recurrenceService.write(workspaceSlug, projectId, issueId, input), { revalidate: false });
-          setToast({ type: TOAST_TYPE.SUCCESS, title: t("rec.saved") });
-        }}
-        onRemove={async () => {
-          await recurrenceService.remove(workspaceSlug, projectId, issueId);
-          await mutate(null, { revalidate: false });
-        }}
-      />
+        {!disabled && (
+          <button type="button" className="text-11 text-accent-primary hover:underline" onClick={() => setOpen(true)} data-mawesi="recurrence-edit">
+            {t("tpl.edit")}
+          </button>
+        )}
+      </div>
+      <RecurrenceEditor {...ids} isOpen={open} onClose={() => setOpen(false)} />
     </div>
   );
 });
