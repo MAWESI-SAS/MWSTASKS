@@ -103,6 +103,7 @@ with sync_playwright() as p:
     panel = pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=properties-panel]")
     f = lambda n: panel.locator(f'[data-mawesi-field="{n}"]')
     values = lambda: call("GET", f"{ext}/issues/{viva['id']}/property-values/")
+    panel.locator("[data-mawesi=fields-toggle]").click()  # los vacíos vienen plegados
     money = f("Costo").locator("input")
     money.click(); pg.keyboard.type("1,5"); pg.keyboard.press("Enter")
     expect(money).to_have_value("1.5", timeout=LENTO)
@@ -118,6 +119,7 @@ with sync_playwright() as p:
 
     # 5. Estimado: se ve cómo se entendió lo escrito ("8" son minutos)
     est = pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=estimate-panel]")
+    est.locator("[data-mawesi=estimate-edit]").click()
     est.locator("input[name=estimate-original]").fill("8")
     checks["estimado_muestra_minutos"] = est.locator("[data-mawesi=estimate-preview]").inner_text().strip() == "= 8 min"
     est.locator("input[name=estimate-original]").fill("1,5h")

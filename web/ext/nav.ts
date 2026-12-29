@@ -4,8 +4,10 @@
  *
  * Entrada "Horas" en la sección Workspace del menú lateral. Se agrega al arreglo exportado de Plane
  * (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS) al cargar la app, sin editar Plane.
- * labelTranslationKey no existe en el i18n de Plane: i18next muestra la clave tal cual ("Horas").
+ * labelTranslationKey no existe en el i18n de Plane: i18next muestra la clave tal cual ("Horas"). Por eso es un
+ * getter: Plane lo lee en cada dibujo y recibe el nombre en el idioma de ese momento.
  */
+import { tNow } from "./i18n";
 import { AlarmClock, FolderGit2, LayoutTemplate, ListChecks, Shapes, SquareKanban, Zap } from "./ui/icons";
 import {
   EUserProjectRoles,
@@ -28,7 +30,9 @@ export const registerNav = () => {
   if (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.some((i) => i.key === MAWESI_NAV_KEY)) return;
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.push({
     key: MAWESI_NAV_KEY,
-    labelTranslationKey: "Horas",
+    get labelTranslationKey() {
+      return tNow("nav.hours");
+    },
     href: "/mawesi/horas/",
     access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
     highlight: (pathname: string, url: string) => pathname.includes(url),
@@ -42,7 +46,9 @@ export const registerWikiNav = () => {
   if (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.some((i) => i.key === MAWESI_WIKI_KEY)) return;
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.push({
     key: MAWESI_WIKI_KEY,
-    labelTranslationKey: "Wiki",
+    get labelTranslationKey() {
+      return tNow("nav.wiki");
+    },
     href: "/mawesi/wiki/",
     access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
     highlight: (pathname: string, url: string) => pathname.includes(url),
@@ -56,7 +62,9 @@ export const registerWorkloadNav = () => {
   if (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.some((i) => i.key === MAWESI_WORKLOAD_KEY)) return;
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.push({
     key: MAWESI_WORKLOAD_KEY,
-    labelTranslationKey: "Carga de trabajo",
+    get labelTranslationKey() {
+      return tNow("nav.workload");
+    },
     href: "/mawesi/carga/",
     access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
     highlight: (pathname: string, url: string) => pathname.includes(url),
@@ -71,13 +79,13 @@ export const MAWESI_RULES_KEY = "mawesi_rules";
 export const MAWESI_BOARD_KEY = "mawesi_board";
 
 /** Ítems propios en Configuración del proyecto → Estructura de trabajo (objetos exportados de Plane, mutables). */
-const SETTINGS: Array<{ key: string; label: string; slug: string; icon: unknown }> = [
-  { key: MAWESI_FIELDS_KEY, label: "Campos", slug: "mawesi-campos", icon: ListChecks },
-  { key: MAWESI_TYPES_KEY, label: "Tipos", slug: "mawesi-tipos", icon: Shapes },
-  { key: MAWESI_SLA_KEY, label: "SLA", slug: "mawesi-sla", icon: AlarmClock },
-  { key: MAWESI_TEMPLATES_KEY, label: "Plantillas", slug: "mawesi-plantillas", icon: LayoutTemplate },
-  { key: MAWESI_RULES_KEY, label: "Reglas", slug: "mawesi-reglas", icon: Zap },
-  { key: MAWESI_BOARD_KEY, label: "Tablero", slug: "mawesi-tablero", icon: SquareKanban },
+const SETTINGS: Array<{ key: string; label: Parameters<typeof tNow>[0]; slug: string; icon: unknown }> = [
+  { key: MAWESI_FIELDS_KEY, label: "nav.fields", slug: "mawesi-campos", icon: ListChecks },
+  { key: MAWESI_TYPES_KEY, label: "nav.types", slug: "mawesi-tipos", icon: Shapes },
+  { key: MAWESI_SLA_KEY, label: "nav.sla", slug: "mawesi-sla", icon: AlarmClock },
+  { key: MAWESI_TEMPLATES_KEY, label: "nav.templates", slug: "mawesi-plantillas", icon: LayoutTemplate },
+  { key: MAWESI_RULES_KEY, label: "nav.rules", slug: "mawesi-reglas", icon: Zap },
+  { key: MAWESI_BOARD_KEY, label: "nav.board", slug: "mawesi-tablero", icon: SquareKanban },
 ];
 
 export const registerProjectSettings = () => {
@@ -86,7 +94,9 @@ export const registerProjectSettings = () => {
     if (group.some((i) => (i.key as string) === s.key)) continue;
     const item = {
       key: s.key,
-      i18n_label: s.label,
+      get i18n_label() {
+        return tNow(s.label);
+      },
       href: `/${s.slug}`,
       access: [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
       highlight: (pathname: string, baseUrl: string) => pathname === `${baseUrl}/${s.slug}/`,
@@ -107,7 +117,9 @@ export const registerWorkspaceSettings = () => {
   if (group.some((i) => (i.key as string) === MAWESI_REPOS_KEY)) return;
   group.push({
     key: MAWESI_REPOS_KEY,
-    i18n_label: "Repositorios",
+    get i18n_label() {
+      return tNow("nav.repos");
+    },
     href: MAWESI_REPOS_HREF,
     access: [EUserWorkspaceRoles.ADMIN],
     highlight: (pathname: string, baseUrl: string) => pathname === `${baseUrl}${MAWESI_REPOS_HREF}/`,

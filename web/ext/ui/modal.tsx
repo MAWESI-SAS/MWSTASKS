@@ -11,7 +11,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { Dialog } from "../plane";
 
-export const MODAL_WIDTH = { MD: "sm:max-w-md", LG: "sm:max-w-lg" } as const;
+export const MODAL_WIDTH = { MD: "sm:max-w-md", LG: "sm:max-w-lg", IMAGE: "sm:max-w-5xl" } as const;
 const CENTER = "flex items-end sm:items-center justify-center p-4 min-h-full";
 const FADE = "transition-all duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0";
 

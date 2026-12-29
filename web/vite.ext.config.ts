@@ -31,6 +31,12 @@ const LOGO_SOURCE = "@plane/blocks/emoji-icon-picker";
 /** El mismo logo para código de Plane que no pasa por LOGO_SOURCE (ver text-patches.ts). */
 const LOGO_ALIAS = "@mawesi/logo";
 const LOGO_FILE = path.join(EXT, "projects/logo.tsx");
+/** Lo que importan los archivos de Plane que parcha text-patches.ts. */
+const ALIASES: Record<string, string> = {
+  [LOGO_ALIAS]: LOGO_FILE,
+  "@mawesi/plane-texts": path.join(EXT, "plane-texts.ts"), // traductor de textos fijos
+  "@mawesi/detail": path.join(EXT, "detail/plane-hooks.ts"), // detalle de la tarea
+};
 const LOGO_PREFIX = "\0mawesi:logo:";
 
 /** Aplica reemplazos y devuelve [código, cuántos reemplazos hizo cada regla]. */
@@ -72,6 +78,8 @@ function mawesiOverlay(): Plugin {
     name: "mawesi-overlay",
     enforce: "pre",
     buildStart() {
+      const repeated = TEXT_PATCHES.map((p) => p.file).filter((f, i, all) => all.indexOf(f) !== i);
+      if (repeated.length) this.error(`[mawesi] text-patches.ts: archivo repetido, la segunda entrada no se aplicaría: ${repeated.join(", ")}`);
       for (const [key, wrapper] of Object.entries(REPLACEMENTS)) {
         const found = findUpstream(key);
         if (found.length !== 1) this.error(`[mawesi] La clave "${key}" resuelve a ${found.length} archivos en Plane: ${found.join(", ") || "ninguno"}`);
@@ -94,7 +102,7 @@ function mawesiOverlay(): Plugin {
         logoHit = true;
         return LOGO_PREFIX + source;
       }
-      if (source === LOGO_ALIAS) return LOGO_FILE;
+      if (ALIASES[source]) return ALIASES[source];
       if (source.startsWith("@upstream/")) {
         const found = findUpstream(source.slice("@upstream/".length));
         if (found.length !== 1) this.error(`[mawesi] "${source}" no existe en Plane`);

@@ -5,6 +5,7 @@
  * Panel "Código" del detalle de la tarea: commits y pull requests (GitHub / Azure Repos) que la nombran. Solo
  * aparece si hay alguno. Los lee Celery cada pocos minutos (ver backend plane_mawesi/code.py).
  */
+import { renderFormattedDate } from "../plane";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 import { GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "../ui/icons";
@@ -43,7 +44,7 @@ export const CodePanel = observer(function CodePanel({ workspaceSlug, projectId,
                 </a>
                 <div className="truncate text-11 text-tertiary">
                   {l.repo} · {l.kind === "commit" ? l.external_id.slice(0, 7) : t(`code.state.${l.state}` as TKey) ?? l.state} · {l.author} ·{" "}
-                  {new Date(l.happened_at).toLocaleDateString()}
+                  {renderFormattedDate(l.happened_at)}
                   {l.closed_issue && ` · ${t("code.closed_it")}`}
                 </div>
               </div>

@@ -3,7 +3,7 @@
 Uso: RUN=<id> CHROME=<ruta-opcional> python3 web/e2e/fields.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA, tarea CQA-1).
 """
-import os, sys
+import datetime, os, re, sys
 from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT, RUN = "http://localhost:8088", sys.argv[1], os.environ.get("RUN", "1")
@@ -29,6 +29,7 @@ FIELDS = [
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 1440, "height": 1000})
+    pg.add_init_script("localStorage.getItem('issue_activity_active_tab') || localStorage.setItem('issue_activity_active_tab', '\"all\"')")  # historial a la vista
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)
@@ -81,6 +82,7 @@ with sync_playwright() as p:
     panel = pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=properties-panel]")
     expect(panel).to_be_visible(timeout=10000)
     f = lambda n: panel.locator(f'[data-mawesi-field="{n}"]')
+    pg.locator("[data-mawesi=sidebar-panel] [data-mawesi=fields-toggle]").click()  # los vacíos vienen plegados
     f("Story Points").locator("input").fill("5"); f("Story Points").locator("input").press("Enter")
     f("Complexity").locator("select").select_option(label="M")
     f("Tenant Type").locator("button").click()
@@ -89,7 +91,8 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); panel.locator("h5").click()
     f("Backend PR Link").locator("input").fill("https://github.com/mawesi/pr/42"); f("Backend PR Link").locator("input").press("Enter")
     f("Bloqueante").locator("[role=switch]").click()
-    f("Inicio Real").locator("input").fill("2026-10-01"); f("Inicio Real").locator("input").press("Enter")
+    f("Inicio Real").get_by_role("button").click()  # el calendario de Plane
+    pg.locator("[data-day]:not([data-outside]) button", has_text=re.compile("^1$")).first.click()
     pg.wait_for_timeout(2000)
 
     vals = pg.evaluate(get, f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{iid}/property-values/")
@@ -101,7 +104,7 @@ with sync_playwright() as p:
         and sorted(vals.get(props["Tenant Type"]["id"], [])) == sorted([opt("Tenant Type", "Contratante"), opt("Tenant Type", "Contratista")])
         and vals.get(props["Backend PR Link"]["id"]) == "https://github.com/mawesi/pr/42"
         and vals.get(props["Bloqueante"]["id"]) is True
-        and vals.get(props["Inicio Real"]["id"]) == "2026-10-01"
+        and vals.get(props["Inicio Real"]["id"]) == datetime.date.today().replace(day=1).isoformat()
     )
     if not checks["valores_guardados"]:
         print("valores:", vals)

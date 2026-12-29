@@ -116,7 +116,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
             <option value="module">{t("report.by_list")}</option>
           </select>
         </label>
-        <div className="ml-auto">
+        <div className="ml-auto flex h-9 items-center">
           <Button type="button" variant="secondary" size="lg" prependIcon={<Download />} onClick={exportCSV} disabled={!groups.length} data-mawesi="summary-export">
             {t("report.export")}
           </Button>

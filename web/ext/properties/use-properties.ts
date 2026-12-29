@@ -15,8 +15,8 @@ export const useProjectProperties = (ws: string, projectId: string) => {
 export const issueValuesKey = (ws: string, projectId: string, issueId: string) => ["mawesi-values", ws, projectId, issueId];
 
 export const useIssueValues = (ws: string, projectId: string, issueId: string) => {
-  const { data, mutate } = useSWR(ws && projectId && issueId ? issueValuesKey(ws, projectId, issueId) : null, () =>
+  const { data, error, mutate } = useSWR(ws && projectId && issueId ? issueValuesKey(ws, projectId, issueId) : null, () =>
     propertyService.values(ws, projectId, issueId)
   );
-  return { values: data ?? {}, mutate };
+  return { values: data ?? {}, loaded: data !== undefined || !!error, mutate };
 };

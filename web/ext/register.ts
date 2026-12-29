@@ -10,13 +10,16 @@ import "./theme/shell.css";
 import "./folders/tree.css";
 import "./board/card-style.css";
 import { registerDependencies } from "./dependencies/register";
+import { tNow } from "./i18n";
+import { registerLocale } from "./locale";
 import { registerNav, registerProjectSettings, registerWikiNav, registerWorkloadNav, registerWorkspaceSettings } from "./nav";
 
+registerLocale();
 registerNav();
 registerWikiNav();
 registerWorkloadNav();
 registerProjectSettings();
 registerWorkspaceSettings();
-// Fuera de React no hay idioma de Plane: el título sigue al navegador; el motivo viene del servidor.
-registerDependencies(() => (navigator.language.startsWith("es") ? "Tarea bloqueada" : "Work item blocked"));
+// El motivo del bloqueo viene del servidor; acá va solo el título.
+registerDependencies(() => tNow("dependencies.blocked_title"));
 (globalThis as Record<string, unknown>).__MAWESI_EXT__ = "MAWESI-REGISTER-OK";

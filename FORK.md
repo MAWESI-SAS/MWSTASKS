@@ -22,8 +22,11 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 
 | Clave | Envoltorio |
 |---|---|
-| `components/issues/peek-overview/properties` | `overrides/issues/peek-overview-properties.tsx`: propiedades de Plane + panel de horas |
-| `components/issues/issue-detail/sidebar` | `overrides/issues/issue-detail-sidebar.tsx`: columna flex, Plane arriba con su scroll y el panel de horas abajo (Plane usa `h-full`; un hermano quedaba fuera de vista) |
+| `components/issues/peek-overview/properties` | `overrides/issues/peek-overview-properties.tsx`: vista rápida y celular. La misma columna que la página (`detail/detail-panels.tsx`): plazo del SLA, campos, horas, repetición, tiempo por estado, código y, al final, las secciones de Plane (`issue-detail/sidebar-sections`) |
+| `components/issues/issue-detail/sidebar` | `overrides/issues/issue-detail-sidebar.tsx`: la misma columna, con un solo desplazamiento. No dibuja el archivo de Plane (es solo el marco con desplazamiento de `sidebar-sections`): toma las secciones directo. Si Plane le agrega algo a ese marco, hay que traerlo |
+| `components/issues/issue-type-switcher` | `overrides/issues/issue-type-switcher.tsx`: al lado del código de la tarea, los enlaces "4 adjuntos" y "3 comentarios" (`detail/detail-links.tsx`), que llevan a la sección de esa misma tarea |
+| `components/issues/attachment/attachment-list-item` | `overrides/issues/attachment-list-item.tsx`: imágenes en miniatura (`detail/attachment-tile.tsx`), que se abren en grande sin salir de la tarea; lo demás, y la imagen que no se puede dibujar, como lo muestra Plane. Es el archivo original (`loading="lazy"`): Plane no guarda versiones chicas |
+| `components/issues/issue-detail-widgets/attachments/root` | `overrides/issues/attachments-collapsible.tsx`: un bloque con nombre adonde llega el enlace |
 | `components/issues/issue-detail/issue-activity/activity/activity-list` | `overrides/issues/activity-list.tsx`: pinta `field="worklog"`; el resto lo pinta Plane (que devuelve `null` para campos desconocidos) |
 | `components/workspace/sidebar/helper` | `overrides/workspace/sidebar-helper.tsx`: íconos de los ítems `mawesi_worklogs` (reloj), `mawesi_wiki` (libro) y `mawesi_workload` (personas); re-exporta todo lo demás |
 | `components/navigation/top-navigation-root` | `overrides/navigation/top-navigation-root.tsx`: envuelve la barra superior en `.mawesi-topbar` (`display: contents`, sin cambiar el layout) para pintarla en blanco sobre el gradiente |
@@ -36,7 +39,7 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 | `components/modules/analytics-sidebar/issue-progress` | `overrides/modules/issue-progress.tsx`: no dibuja "Progress" en el panel de una lista sin fechas (Plane mostraba "Invalid date. Please enter valid date.") |
 | `components/analytics/work-items/created-vs-resolved` | `overrides/analytics/created-vs-resolved.tsx`: copia del gráfico "Created vs Resolved" con un `stackId` distinto por curva (Plane les pone el mismo: apila las curvas y "Created" se ve como creadas + resueltas). Los datos los arma `views/analytics.py`. Revisar al subir Plane |
 | `components/issues/issue-detail-widgets/relations/root` | `overrides/issues/relations-collapsible.tsx`: la sección "Relaciones" sale abierta al entrar a cada tarea (detalle y peek); Plane la arranca cerrada (`openWidgets` por defecto no incluye `relations`) y las relaciones migradas de ClickUp quedaban escondidas. Si se cierra, queda cerrada hasta abrir otra tarea. E2E `web/e2e/relations.py` |
-| `components/common/breadcrumb-link` | `overrides/common/breadcrumb-link.tsx`: no pinta la miga "Modules" (href `/projects/<id>/modules/`); las listas se ordenan solo desde el árbol. El resto de migas las pinta Plane |
+| `components/common/breadcrumb-link` | `overrides/common/breadcrumb-link.tsx`: traduce la miga "Work Items" (Plane la escribe en inglés) y no pinta la miga "Modules" (href `/projects/<id>/modules/`); las listas se ordenan solo desde el árbol. El resto de migas las pinta Plane |
 | `helpers/cover-image.helper` | `overrides/helpers/cover-image.ts`: `handleCoverImageChange` completa `cover_image` con `window.location.origin` cuando sale relativa (con `API_BASE_URL=""` Plane manda `/api/assets/...` y `User.cover_image` es URLField → 400 al cambiar el cover del perfil). Quitar si Plane lo arregla |
 | `hooks/oauth/extended` | `overrides/auth/oauth-extended.tsx`: punto de extensión de Plane para logins extra (en CE devuelve vacío). Suma "Continue with Microsoft" si `GET /api/mawesi/auth-providers/` dice que está configurado |
 
@@ -83,17 +86,17 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   prioridad en horas hábiles, horario, días, festivos de Colombia, lista opcional). Se configura en
   `…/settings/projects/:projectId/mawesi-sla` (ítem "SLA" junto a "Campos"). Chip en la tarjeta (envoltorio de
   `all-properties`, pedidos juntados con `lib/batcher.ts` y repetidos cada minuto con un reloj por pestaña,
-  `lib/refresh.ts`; sin política en el proyecto no se piden) y panel "Tiempo y SLA" en el peek y el detalle. El tiempo
+  `lib/refresh.ts`; sin política en el proyecto no se piden) y, en el detalle, el plazo arriba de la columna y "Tiempo por estado". El tiempo
   por estado sale de `IssueActivity(field="state")`; los cerrados usan `Issue.completed_at`.
 - Plantillas de tarea (`plane_mawesi/templates.py`, `views/templates.py`, tabla `mawesi_task_templates`): prioridad,
   lista, responsables, checklist y subtareas. Las tareas se crean con `IssueCreateSerializer` de Plane + su
   `issue_activity` (al hacer commit), igual que crearlas a mano. Las subtareas se crean al revés porque Plane las lista
   de la más nueva a la más vieja. Se configuran en `…/settings/projects/:projectId/mawesi-plantillas`; se usan desde el
-  menú "⋯" de una lista del árbol (tarea nueva) y con el botón del panel del detalle (subtareas para una tarea existente).
+  menú "⋯" de una lista del árbol (tarea nueva) y con el menú "⋯" del detalle (subtareas para una tarea existente).
 - Tareas que se repiten (`plane_mawesi/recurrence.py`, `views/recurrence.py`, `tasks.py`, tabla `mawesi_recurrences`):
   la regla apunta a la ocurrencia vigente; `run_recurrences` (Celery, cada minuto, horario cargado en
   `django_celery_beat` por la migración `0006`) crea la siguiente al completarla o al llegar su vencimiento, con
-  `create_issue` de plantillas y `crum.impersonate` del autor de la regla. Panel "Repetir" en el peek y el detalle.
+  `create_issue` de plantillas y `crum.impersonate` del autor de la regla. Se pone desde el menú "⋯" del detalle; el resumen "Repetir" sale en la columna solo si la tarea se repite.
 - Reglas automáticas (`plane_mawesi/automations.py`, `views/automations.py`, tabla `mawesi_automations`): "Cuando se crea /
   entra a una lista / cambia estado / cambia prioridad → asignar, estado, prioridad, etiquetas, vencimiento, subtareas de
   plantilla". El disparo es el historial de Plane: su tarea `issue_activity` guarda con `bulk_create` (sin post_save),
@@ -156,6 +159,11 @@ desestructurarlos. Usar las funciones flecha del store raíz (p. ej. `useIssueDe
 |---|---|
 | `apps/web/app/entry.client.tsx` (en memoria, vía plugin `transform`) | `import "ext/register"` |
 | `@plane/blocks/emoji-icon-picker` (módulo virtual en `vite.ext.config.ts`, como los logos de marca) | Reexporta todo y pisa `Logo` con `ext/projects/logo.tsx`: si `logo_props.image.url` existe dibuja la imagen, si no el emoji/ícono de Plane. Desde `ext/` el import llega al original (`PlaneLogo` en `ext/plane.ts`). El build falla si nadie importa el paquete |
+| `packages/i18n/dist/index.js` (en memoria, `ext/text-patches.ts`, sección "Idioma") | Sin idioma guardado usa el del navegador si es español (Plane abre en inglés) y exporta `i18nInstance`, que `ext/plane.ts` reexporta. Con ella `ext/locale.ts` le dice el idioma a date-fns (`setDefaultOptions`) y al `lang` del HTML, y `tNow()` da los nombres del menú, que `ext/nav.ts` declara como getters |
+| `packages/utils/dist/index.js`, `packages/blocks/dist/property-select/index.js` y `issue-detail/sidebar-sections.tsx` (en memoria) | Fecha corta `PP`/`PPp` (la de cada idioma) en lugar de `MMM dd, yyyy`; el calendario recibe el idioma de date-fns (`locale`) |
+| Encabezados de Configuración, `sidebar/sidebar-wrapper.tsx`, login (`auth-header`, `auth-screens/header`, `terms-and-conditions`, `packages/blocks/dist/auth`) (en memoria) | Textos fijos en inglés: con una clave de Plane si existe, si no con `tPlane()` (`ext/plane-texts.ts`, alias `@mawesi/plane-texts`) |
+| `(projects)/_sidebar.tsx` y `sidebar/sidebar-wrapper.tsx` (en memoria) | Celular: el menú abre cerrado. Plane lo dibuja dos veces y cada copia hacía "alternar" al cargar; además `onCollapsedChange` volvía a guardar el valor viejo. Sacar cuando Plane lo corrija (E2E `language.py`) |
+| `issue-detail/description-overflow.tsx`, `issue-activity/root.tsx`, `sidebar-sections.tsx`, `sidebar-group.tsx`, `parent-select.tsx`, `issue-detail-widgets/action-buttons.tsx` y `attachment/attachment-item-list.tsx` (en memoria, `ext/text-patches.ts`, sección "Detalle de la tarea") | Descripción entera (Plane la corta a 140 px), comentarios primero y con su cantidad, un solo grupo "Detalles" en dos columnas donde entra, la autoría en un renglón, botones de la barra con texto, adjuntos en grilla con las imágenes primero. Lo que importan esos archivos sale de `ext/detail/plane-hooks.ts` (alias `@mawesi/detail`). E2E `detail.py` |
 | `kanban/default.tsx`, `kanban/block.tsx`, `kanban/swimlanes.tsx`, `modules/(detail)/[moduleId]/page.tsx` y `modules/(detail)/header.tsx` (en memoria, `ext/text-patches.ts`, sección "Diseño") | Columnas del tablero de 280px (vacías 200px) en vez de 350px; título de la tarjeta en hasta 2 líneas (`kanban/block.tsx`); panel de la lista cerrado por defecto (`module_sidebar_collapsed` = `"true"`). El build falla si Plane cambia el texto |
 
 ## Backend

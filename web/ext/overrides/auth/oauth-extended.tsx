@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { API_BASE_URL, useSearchParams } from "../../plane";
 import type { TOAuthConfigs } from "../../plane";
 import { MicrosoftLogo } from "../../brand/microsoft-logo";
+import { tPlane } from "../../plane-texts";
 
 type TProviders = { microsoft: boolean };
 
@@ -39,7 +40,7 @@ export const useExtendedOAuthConfig = (oauthActionText: string): TOAuthConfigs =
     oAuthOptions: [
       {
         id: "microsoft",
-        text: `${oauthActionText} with Microsoft`,
+        text: tPlane(`${oauthActionText} with Microsoft`),
         icon: <MicrosoftLogo size={18} />,
         onClick: () => {
           const query = nextPath ? `?next_path=${encodeURIComponent(nextPath)}` : "";
