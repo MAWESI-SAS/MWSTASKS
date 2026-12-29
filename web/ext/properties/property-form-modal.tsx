@@ -7,7 +7,9 @@ import type { FormEvent } from "react";
 import { Plus, X } from "../ui/icons";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
+import { apiError } from "../lib/api-error";
 import { Button, Input, TOAST_TYPE, setToast } from "../plane";
+import { MawesiConfirm } from "../ui/confirm";
 import { MawesiModal } from "../ui/modal";
 import { OPTION_TYPES, PROPERTY_TYPES, propertyService } from "./service";
 import type { TProperty, TPropertyOption, TPropertyType } from "./service";
@@ -21,9 +23,11 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
   const [options, setOptions] = useState<TPropertyOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setConfirming(false);
     setName(prop?.name ?? "");
     setType(prop?.type ?? "text");
     setOptions(prop?.options.map((o) => ({ id: o.id, name: o.name, color: o.color })) ?? []);
@@ -32,14 +36,24 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
 
   const withOptions = OPTION_TYPES.includes(type);
 
-  const submit = async (e: FormEvent) => {
+  // Las opciones guardadas que se quitaron, o que quedaron sin nombre: el servidor las borra y vacía sus tareas.
+  const kept = new Set(options.filter((o) => o.id && o.name.trim()).map((o) => o.id));
+  const removed = withOptions ? (prop?.options ?? []).filter((o) => o.id && !kept.has(o.id)) : [];
+
+  const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!name.trim()) return setError(t("fields.err_name"));
+    if (removed.length) return setConfirming(true);
+    void save();
+  };
+
+  const save = async () => {
     const payload = {
       name: name.trim(),
       ...(prop ? {} : { type }),
       ...(withOptions ? { options: options.filter((o) => o.name.trim()).map((o, i) => ({ ...o, name: o.name.trim(), sort_order: (i + 1) * 1000 })) } : {}),
     };
-    if (!payload.name) return setError(t("fields.name"));
+    setError(null);
     setSaving(true);
     try {
       if (prop) await propertyService.update(workspaceSlug, projectId, prop.id, payload);
@@ -48,10 +62,10 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("fields.saved") });
       onClose();
     } catch (err: unknown) {
-      const data = err as { error?: string; name?: string[]; type?: string[] };
-      setError(data?.error ?? data?.name?.[0] ?? data?.type?.[0] ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
+      setConfirming(false);
     }
   };
 
@@ -91,7 +105,7 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
                   onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                   className="w-full"
                 />
-                <button type="button" aria-label="Quitar" onClick={() => setOptions(options.filter((_, j) => j !== i))} className="rounded p-1 hover:bg-layer-1">
+                <button type="button" aria-label={`${t("fields.remove_option")} ${o.name}`} data-mawesi="remove-option" onClick={() => setOptions(options.filter((_, j) => j !== i))} className="rounded p-1 hover:bg-layer-1">
                   <X className="size-3.5" />
                 </button>
               </div>
@@ -112,6 +126,17 @@ export function PropertyFormModal({ isOpen, onClose, onSaved, workspaceSlug, pro
           </Button>
         </div>
       </form>
+      <MawesiConfirm
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => void save()}
+        isSubmitting={saving}
+        title={t("fields.remove_options_title")}
+        body={t("fields.remove_options_body").replace("{names}", removed.map((o) => o.name).join(", "))}
+        confirmText={t("fields.remove_options_ok")}
+        confirmingText={t("worklog.saving")}
+        cancelText={t("worklog.cancel")}
+      />
     </MawesiModal>
   );
 }

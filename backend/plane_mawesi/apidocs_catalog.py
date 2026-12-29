@@ -61,13 +61,15 @@ CATALOG = {
     ("GET", P + "worklogs/totals/"): op("Total de horas por tarea", "Minutos registrados de varias tareas.", MEMBERS,
                                         query=[IDS], resp={UUID2: 270}),
     ("GET", W + "worklogs/report/"): op(
-        "Informe de horas", "Registros de horas del workspace (hasta 5.000) con totales. Solo de los proyectos donde "
-        "quien llama es admin o miembro.", MEMBERS,
+        "Informe de horas", "Registros de horas del workspace (hasta 5.000; si hay más, `truncated`) con totales. Solo "
+        "de los proyectos donde quien llama es admin o miembro. Las horas de una tarea borrada siguen, con `issue_deleted`.", MEMBERS,
         query=[("from", "Desde (AAAA-MM-DD).", False), ("to", "Hasta (AAAA-MM-DD).", False),
-               ("project_id", "Solo este proyecto.", False), ("member_id", "Solo esta persona.", False)],
-        resp={"total_minutes": 90, "count": 1, "rows": [{"id": UUID, "date": "2026-10-27", "duration_minutes": 90,
+               ("project_id", "Solo este proyecto.", False), ("member_id", "Solo esta persona.", False),
+               ("module_id", "Solo esta lista (`none`: sin lista).", False)],
+        resp={"total_minutes": 90, "count": 1, "truncated": False, "rows": [{"id": UUID, "date": "2026-10-27", "duration_minutes": 90,
                                                          "member_name": "ana", "project_identifier": "TQ",
-                                                         "issue_sequence": 11383, "issue_name": "Informe mensual"}]}),
+                                                         "issue_sequence": 11383, "issue_name": "Informe mensual",
+                                                         "issue_deleted": False}]}),
     ("GET", W + "worklogs/summary/"): op(
         "Horas por mes", "Minutos por mes y por proyecto, persona o lista. Se suma en la base (sirve para años).",
         MEMBERS, query=[("by", "project, member o module.", False), ("from", "Desde (AAAA-MM-DD).", False),
@@ -78,7 +80,8 @@ CATALOG = {
     ("DELETE", W + "timer/"): op("Descartar mi cronómetro", "Lo para sin guardar horas.", "Cualquier usuario.",
                                  status=204),
     ("POST", W + "timer/stop/"): op("Parar mi cronómetro", "Lo para y guarda el tiempo como horas (más de 24 h se "
-                                    "parte en registros de 24 h).", "Cualquier usuario.",
+                                    "parte en registros de 24 h). Con `duration_minutes` y `date` guarda eso en su lugar.",
+                                    "Cualquier usuario.",
                                     body={"description": "Soporte"}, resp={"worklogs": [WORKLOG]}),
     ("POST", I + "timer/start/"): op("Arrancar el cronómetro", "Arranca el cronómetro en la tarea. Si había otro "
                                      "andando, lo para y lo guarda (como ClickUp).", MEMBERS,

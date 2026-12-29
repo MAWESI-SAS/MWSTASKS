@@ -74,8 +74,9 @@ Prefijos `/api/mawesi/` (la usa la web) y `/api/v1/mawesi/` (copia por compatibi
 | `GET/POST workspaces/<slug>/projects/<pid>/issues/<iid>/worklogs/` | Lista / registra (`duration_minutes` 1–1440, `date` no futura, `description`, `member` opcional) | Admin y miembro. Solo un admin imputa a otra persona del proyecto |
 | `PATCH/DELETE …/worklogs/<id>/` | Edita / borra | Quien registró o a quien se imputó (miembro), o un admin |
 | `GET workspaces/<slug>/projects/<pid>/worklogs/totals/?issue_ids=a,b` | Minutos por tarea | Admin y miembro |
-| `GET workspaces/<slug>/worklogs/report/?from=&to=&project_id=&member_id=` | Filas y total para facturar | Solo proyectos donde quien consulta es admin o miembro |
+| `GET workspaces/<slug>/worklogs/report/?from=&to=&project_id=&member_id=&module_id=` | Filas y total para facturar. Las horas de una tarea borrada siguen, con `issue_deleted`. Más de 5.000 filas: `truncated` | Solo proyectos donde quien consulta es admin o miembro |
 
+Tests de la lógica de la web (sin dependencias, Node 22.18 o más): `node --test web/tests/*.test.ts`.
 Tests: `docker build -t plane-backend-mawesi-test:dev -f backend/Dockerfile.test backend` y correrlo en la red de `dev/compose.yaml`.
 
 ## API de campos propios

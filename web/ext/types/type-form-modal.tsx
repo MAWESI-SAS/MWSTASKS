@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
 import { Button, Input, TOAST_TYPE, TextArea, setToast } from "../plane";
 import type { TProperty } from "../properties/service";
 import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
@@ -67,7 +68,7 @@ export function TypeFormModal({ isOpen, onClose, onSaved, workspaceSlug, project
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("types.saved") });
       onClose();
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
     }

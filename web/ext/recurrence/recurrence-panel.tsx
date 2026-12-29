@@ -11,6 +11,7 @@ import { observer } from "mobx-react";
 import useSWR from "swr";
 import { Repeat } from "../ui/icons";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
 import type { TKey } from "../i18n";
 import { Button, Input, TOAST_TYPE, setToast, useIssueDetail } from "../plane";
 import { MawesiModal } from "../ui/modal";
@@ -112,7 +113,7 @@ function RecurrenceDialog({ isOpen, onClose, value, hasDueDate, onSave, onRemove
       await action();
       onClose();
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setBusy(false);
     }

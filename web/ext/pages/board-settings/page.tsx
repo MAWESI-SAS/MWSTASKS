@@ -116,7 +116,7 @@ const BoardSettingsPage = observer(function BoardSettingsPage() {
           <p className="text-13 text-secondary">{isAdmin ? t("board.settings_help") : t("fields.only_admins")}</p>
         </div>
 
-        {loadError && !ready && <LoadError onRetry={() => mutate()} />}
+        {loadError && !ready && <LoadError settings onRetry={() => mutate()} />}
 
         <section className="space-y-3">
           <div>

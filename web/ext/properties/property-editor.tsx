@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { ChevronDown, Pencil } from "../ui/icons";
 import { useT } from "../i18n";
-import { useMember } from "../plane";
+import { parseDecimal } from "../lib/number";
+import { TOAST_TYPE, setToast, useMember } from "../plane";
 import { Toggle } from "../ui/toggle";
 import { LinkChip } from "./link-chip";
 import type { TProperty, TValue } from "./service";
@@ -33,14 +34,19 @@ function TextLike({ prop, value, disabled, onSave, autoFocus, onDone }: Props & 
       onDone?.();
       return;
     }
-    const next = draft.trim() === "" ? null : draft.trim();
-    if (String(next ?? "") !== String(value ?? "")) onSave(next);
+    const raw = draft.trim();
+    const next: TValue = raw === "" ? null : prop.type === "number" ? parseDecimal(raw) : raw;
+    if (raw && next === null) {
+      setToast({ type: TOAST_TYPE.ERROR, title: t("fields.err_number") });
+      setDraft(value == null ? "" : String(value));
+    } else if (String(next ?? "") !== String(value ?? "")) onSave(next);
     onDone?.();
   };
-  const type = prop.type === "number" ? "number" : prop.type === "date" ? "date" : prop.type === "url" ? "url" : "text";
+  const type = prop.type === "date" ? "date" : prop.type === "url" ? "url" : "text";
   return (
     <input
       type={type}
+      inputMode={prop.type === "number" ? "decimal" : undefined}
       value={draft}
       disabled={disabled}
       autoFocus={autoFocus}

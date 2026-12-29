@@ -12,6 +12,7 @@ import useSWR from "swr";
 import { FileText } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Input, PageHead } from "../../plane";
+import { LoadError } from "../../ui/load-error";
 import { wikiService } from "../../wiki/service";
 import type { TWikiPage } from "../../wiki/service";
 
@@ -50,7 +51,7 @@ export default function WikiPage() {
     return () => window.clearTimeout(id);
   }, [input, params, setParams]);
 
-  const { data, isLoading } = useSWR(workspaceSlug ? ["mawesi-wiki", workspaceSlug, query] : null, () => wikiService.search(workspaceSlug, query), {
+  const { data, error, isLoading, mutate } = useSWR(workspaceSlug ? ["mawesi-wiki", workspaceSlug, query] : null, () => wikiService.search(workspaceSlug, query), {
     revalidateOnFocus: false,
     keepPreviousData: true,
   });
@@ -80,11 +81,12 @@ export default function WikiPage() {
             data-mawesi="wiki-search"
           />
           <p className="text-13 text-secondary" data-mawesi="wiki-count">
-            {isLoading && !data ? t("wiki.loading") : `${total} ${total === 1 ? t("wiki.count_one") : t("wiki.count")}`}
+            {!data ? (error ? "" : t("wiki.loading")) : `${total} ${total === 1 ? t("wiki.count_one") : t("wiki.count")}`}
           </p>
           {data?.truncated && <p className="text-13 text-warning-primary">{t("wiki.truncated")}</p>}
         </div>
-        {!isLoading && total === 0 && <p className="text-13 text-tertiary">{query ? t("wiki.empty_search") : t("wiki.empty")}</p>}
+        {error && !data && <LoadError onRetry={() => mutate()} />}
+        {data && !isLoading && total === 0 && <p className="text-13 text-tertiary">{query ? t("wiki.empty_search") : t("wiki.empty")}</p>}
         {groups.map(([projectId, g]) => (
           <section key={projectId} className="space-y-1" data-mawesi="wiki-project">
             <h2 className="text-13 font-medium text-secondary">

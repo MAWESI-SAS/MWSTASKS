@@ -13,6 +13,7 @@ import useSWR from "swr";
 import { AlarmClock } from "../../ui/icons";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
+import { apiError } from "../../lib/api-error";
 import type { TKey } from "../../i18n";
 import {
   BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, Input, PageHead, SettingsContentWrapper, SettingsPageHeader,
@@ -87,7 +88,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
       await mutate(await slaService.savePolicy(workspaceSlug, projectId, form), { revalidate: false });
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("sla.saved") });
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
     }
@@ -116,7 +117,7 @@ const SlaSettingsPage = observer(function SlaSettingsPage() {
           {saved === null && <p className="mt-1 text-13 text-warning-primary">{t("sla.off")}</p>}
         </div>
 
-        {loadError && !ready && <LoadError onRetry={() => mutate()} />}
+        {loadError && !ready && <LoadError settings onRetry={() => mutate()} />}
 
         <label className="block space-y-1">
           <span className="text-13 text-secondary">{t("sla.applies_to")}</span>

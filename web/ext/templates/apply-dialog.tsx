@@ -11,6 +11,7 @@ import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { Link, useNavigate } from "react-router";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
 import { Button, Input, TOAST_TYPE, setToast, useIssueDetail, useProject } from "../plane";
 import { MawesiModal } from "../ui/modal";
 import { templatesService, useTemplates } from "./service";
@@ -65,7 +66,7 @@ export const ApplyTemplateDialog = observer(function ApplyTemplateDialog({ targe
         onClose();
       }
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("tree.error"));
+      setError(apiError(err, t("tree.error")));
     } finally {
       setSaving(false);
     }

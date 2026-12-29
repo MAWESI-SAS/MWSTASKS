@@ -98,6 +98,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Pruebas de la lógica de la web (sin dependencias)
+        run: node --test web/tests/*.test.ts
       - name: Dependencias de Plane
         working-directory: plane
         run: |

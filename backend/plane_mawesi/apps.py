@@ -11,8 +11,10 @@ class PlaneMawesiConfig(AppConfig):
     name = "plane_mawesi"
     label = "mawesi"
     default_auto_field = "django.db.models.BigAutoField"
+    PURGE_ENTRY = "check-every-day-to-delete-hard-delete"  # nombre de la purga en el horario de Plane (plane/celery.py)
 
     def ready(self):
+        from plane.celery import app
         from plane.db.models import IssueActivity, IssueSubscriber
 
         from celery.signals import task_failure, task_postrun, task_prerun, task_retry
@@ -28,5 +30,7 @@ class PlaneMawesiConfig(AppConfig):
         # Las fallas de las tareas de Celery quedan en el log del worker (ver worker_log.py).
         task_failure.connect(on_task_failure, weak=False, dispatch_uid="mawesi-worker-failure")
         task_retry.connect(on_task_retry, weak=False, dispatch_uid="mawesi-worker-retry")
+        # La purga nocturna de Plane, con las horas a salvo (ver purge.py). El beat copia este horario a la base al arrancar.
+        app.conf.beat_schedule[self.PURGE_ENTRY]["task"] = "plane_mawesi.tasks.purge_deleted"
         # Solo sigue una tarea (y le llegan sus correos) quien tiene que ver con ella (ver subscriptions.py).
         post_save.connect(on_subscriber_created, sender=IssueSubscriber, dispatch_uid="mawesi-subscriptions")

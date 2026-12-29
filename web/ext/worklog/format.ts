@@ -13,7 +13,7 @@ export const formatMinutes = (total: number): string => {
 };
 
 /**
- * Acepta "1h 30m", "1h", "45m", "1:30", "90" (minutos) y "1.5"/"1,5" (horas).
+ * Acepta "1h 30m", "1h30", "1h", "45m", "1:30", "90" (minutos) y "1.5"/"1,5"/"1,5h" (horas).
  * Devuelve minutos o null si no se entiende.
  */
 export const parseDuration = (raw: string): number | null => {
@@ -23,16 +23,21 @@ export const parseDuration = (raw: string): number | null => {
   if (m) return Number(m[1]) * 60 + Number(m[2]);
   m = /^(?:(\d+)\s*h(?:oras?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utos?)?)?)?$/.exec(s);
   if (m && (m[1] || m[2])) return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
-  m = /^(\d+)[.,](\d+)$/.exec(s);
+  m = /^(\d+)\s*h(?:oras?|rs?)?\s*([0-5]?\d)$/.exec(s);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = /^(\d+)[.,](\d+)(?:\s*h(?:oras?|rs?)?)?$/.exec(s);
   if (m) return Math.round(Number(`${m[1]}.${m[2]}`) * 60);
   if (/^\d+$/.test(s)) return Number(s);
   return null;
 };
 
-export const todayISO = (): string => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
+/** Un cronómetro de más de 10 h casi seguro quedó olvidado: antes de guardarlo se pide revisar el tiempo. */
+export const needsReview = (startedAt: string, now = Date.now()): boolean => now - Date.parse(startedAt) > 10 * 3_600_000;
+
+/** "AAAA-MM-DD" en la hora local del navegador. */
+export const localDate = (d: Date): string => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+export const todayISO = (): string => localDate(new Date());
 
 /** 90 → "1,5" (horas con 1 decimal, en el formato del navegador). Para tableros donde "h min" ocupa mucho. */
 export const formatHours = (total: number): string => (total / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });

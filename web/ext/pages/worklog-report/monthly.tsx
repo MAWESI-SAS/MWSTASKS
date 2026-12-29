@@ -13,9 +13,11 @@ import { useT } from "../../i18n";
 import { Button, Input, useProject } from "../../plane";
 import { downloadCSV, summaryToCSV } from "../../worklog/csv";
 import { formatHours, formatMinutes, monthEnd, monthOf, monthRange } from "../../worklog/format";
+import { LoadError } from "../../ui/load-error";
 import { type TSummaryBy, type TSummaryGroup, worklogReportService } from "../../worklog/service";
 
-export type TDrill = { from: string; to: string; projectId: string; memberId: string };
+/** `list`: la lista de la fila; `id` "none" son las tareas sin lista. */
+export type TDrill = { from: string; to: string; projectId: string; memberId: string; list: { id: string; name: string } | null };
 
 const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2 text-13 text-primary";
 
@@ -40,7 +42,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
 
   const months = useMemo(() => monthRange(fromMonth, toMonth), [fromMonth, toMonth]);
   const valid = months.length > 0;
-  const { data, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     workspaceSlug && valid ? ["mawesi-summary", workspaceSlug, fromMonth, toMonth, projectId, by] : null,
     () =>
       worklogReportService.summary(workspaceSlug, {
@@ -69,6 +71,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
       to,
       projectId: g?.project_id ?? projectId,
       memberId: g && by === "member" ? g.key : "",
+      list: g && by === "module" ? { id: g.key.startsWith("none-") ? "none" : g.key, name: label(g) } : null,
     });
 
   const exportCSV = () => {
@@ -123,7 +126,9 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
         <Kpi label={t("report.top_month")} value={top ? `${top} · ${formatHours(columnTotals[top])} h` : "—"} />
       </div>
 
-      {isLoading ? (
+      {error && !data ? (
+        <LoadError onRetry={() => mutate()} />
+      ) : isLoading ? (
         <p className="text-13 text-tertiary">{t("report.loading")}</p>
       ) : groups.length === 0 ? (
         <p className="text-13 text-tertiary">{t("report.empty")}</p>

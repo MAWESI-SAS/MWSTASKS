@@ -2,12 +2,14 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * CSV pensado para Excel en español: separador ";", coma decimal y BOM UTF-8 (tildes correctas).
+ * CSV pensado para Excel en español: separador ";", coma decimal y BOM UTF-8 (tildes correctas). Un texto que empieza
+ * como fórmula (=, +, -, @) sale con un apóstrofo adelante, para que la planilla no lo calcule.
  */
 import type { TReportRow } from "./service";
 
 export const cell = (v: string | number) => {
-  const s = String(v ?? "");
+  const raw = String(v ?? "");
+  const s = /^[=+\-@\t\r]/.test(raw) && !/^[+-]?\d+([.,]\d+)?$/.test(raw) ? `'${raw}` : raw;
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

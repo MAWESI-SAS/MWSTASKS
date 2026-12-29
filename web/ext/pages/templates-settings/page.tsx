@@ -13,6 +13,7 @@ import useSWR from "swr";
 import { ArrowUp, LayoutTemplate, Pencil, Plus, Trash2, X } from "../../ui/icons";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
+import { apiError } from "../../lib/api-error";
 import type { TKey } from "../../i18n";
 import {
   BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberSelect, PageHead, SettingsContentWrapper,
@@ -122,7 +123,7 @@ const TemplatesSettingsPage = observer(function TemplatesSettingsPage() {
       setEditing(null);
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("tpl.saved") });
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
     }
