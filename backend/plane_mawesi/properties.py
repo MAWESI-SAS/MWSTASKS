@@ -201,8 +201,11 @@ def upsert_options(prop: Property, options: list) -> None:
     """Sincroniza opciones: crea/actualiza las enviadas (con o sin id) y borra (soft) las que no vienen."""
     if prop.type not in OPTION_TYPES:
         return
-    if not isinstance(options, list) or any(
-            not isinstance(o, dict) or not isinstance(o.get("sort_order", 0), (int, float)) for o in options):
+    try:
+        orders = [float(o.get("sort_order", (i + 1) * 1000)) for i, o in enumerate(options)]
+    except (AttributeError, TypeError, ValueError):
+        orders = [math.nan]
+    if not isinstance(options, list) or not all(map(math.isfinite, orders)):
         raise ValidationError({"options": 'Lista de opciones: [{"name": "..."}, ...].'})
     keep = []
     existing = {str(o.id): o for o in prop.options.all()}
@@ -212,7 +215,7 @@ def upsert_options(prop: Property, options: list) -> None:
             continue
         oid = str(o.get("id") or "")
         color = str(o.get("color") or "")[:20]
-        order = o.get("sort_order", (i + 1) * 1000)
+        order = orders[i]
         if oid in existing:
             opt = existing[oid]
             if "color" not in o:  # quien no lo manda no lo quiere borrar

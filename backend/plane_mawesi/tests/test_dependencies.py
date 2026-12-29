@@ -250,6 +250,16 @@ class TestAlCrearLaDependencia:
         assert self.dates(vieja) == (self.D5, self.D9)
         assert self.dates(a) == (self.D1, self.D9)
 
+    def test_la_cadena_de_la_que_se_corrio_sigue_sola(self, create, project, states):
+        """Como al cambiar la fecha a mano: lo que espera a la tarea que se corrió se corre también si choca."""
+        a = task(project, "A", states["doing"], self.D1, self.D12)
+        b = task(project, "B", states["todo"], self.D5, self.D9)
+        c = task(project, "C", states["todo"], self.D9, self.D9)
+        depends(c, b)
+        create(b, "blocked_by", a)
+        assert self.dates(b) == (self.D12, dt.date(2026, 11, 16))
+        assert self.dates(c) == (dt.date(2026, 11, 16), dt.date(2026, 11, 16))
+
     def test_si_la_nueva_no_choca_no_mueve_nada(self, create, project, states):
         a = task(project, "A", states["doing"], self.D1, self.D9)
         libre = task(project, "Libre", states["doing"], self.D1, self.D1)
@@ -287,6 +297,14 @@ class TestPermisoYDependencia:
         for client in (afuera, invitado):
             r = client.patch(url(workspace, project, f"issues/{b.id}/"), body, format="json")
             assert r.status_code == 403 and "Primera" not in r.content.decode()
+
+    def test_un_invitado_no_crea_dependencias(self, member_factory, workspace, project, states):
+        """Plane lo rechaza: por eso nuestro control no contesta por él."""
+        _, c = member_factory("invitado@example.com", GUEST)
+        a, b = task(project, "A", states["todo"]), task(project, "B", states["todo"])
+        depends(b, a)
+        r = c.post(url(workspace, project, f"issues/{a.id}/issue-relation/"), {"relation_type": "blocked_by", "issues": [str(b.id)]}, format="json")
+        assert r.status_code == 403 and IssueRelation.objects.count() == 1
 
     def test_el_invitado_que_la_creo_tambien_se_frena(self, member_factory, workspace, project, states):
         invitado, c = member_factory("invitado@example.com", GUEST)

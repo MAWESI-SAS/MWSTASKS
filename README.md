@@ -128,8 +128,8 @@ proyecto → Tablero → Dependencias (todo prendido por defecto):
 - **Soltar al desbloquearse:** al resolverse lo último que esperaba, queda en el historial y, si estaba en "Blocked",
   pasa a la primera columna por hacer (con el aviso de Plane). Si el proyecto no tiene una, vuelve al backlog.
 - **Correr fechas:** si una tarea se atrasa, sus dependientes se corren lo justo para no chocar (todas sus predecesoras
-  cuentan; nunca se adelantan). La cadena sigue sola. Al crear una dependencia se corre solo la tarea que pasa a
-  esperar, y solo si choca con la que espera: las demás quedan como estaban.
+  cuentan; nunca se adelantan). La cadena sigue sola. Al crear una dependencia se corre la tarea que pasa a
+  esperar, solo si choca con la que espera, y después su cadena. Lo demás que esperaba a la misma tarea no se mueve.
 - Una dependencia entre dos proyectos la crea quien es miembro de los dos.
 - No se pueden crear círculos (tampoco en lote desde ClickUp: esos pares vuelven en `circulares`). La tarjeta muestra "Bloqueada (n)" o "Fechas" si choca.
 

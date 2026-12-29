@@ -165,7 +165,12 @@ class TestValores:
         r = api_key_client.patch(vurl(workspace, project, issue, prefix="api/v1/mawesi"), {"values": {p["id"]: "1.4.0"}}, format="json")
         assert r.status_code == 200 and r.data[p["id"]] == "1.4.0"
 
-    @pytest.mark.parametrize("options", [["Alta"], "Alta", [{"name": "Alta", "sort_order": "x"}]])
+    def test_orden_de_las_opciones_escrito_como_texto(self, make_prop):
+        prop = make_prop("Nivel", "select", [{"name": "Alta", "sort_order": "20"}, {"name": "Baja", "sort_order": 10}])
+        assert [o["name"] for o in prop["options"]] == ["Baja", "Alta"]
+
+    @pytest.mark.parametrize("options", [["Alta"], "Alta", {"name": "Alta"}, [{"name": "Alta", "sort_order": "x"}],
+                                         [{"name": "Alta", "sort_order": "nan"}]])
     def test_opciones_mal_escritas(self, session_client, workspace, project, options):
         r = session_client.post(purl(workspace, project), {"name": "Nivel", "type": "select", "options": options}, format="json")
         assert r.status_code == 400

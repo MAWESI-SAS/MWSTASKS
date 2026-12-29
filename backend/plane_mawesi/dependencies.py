@@ -18,7 +18,8 @@ Lo que hace, según la política del proyecto (DependencyPolicy; sin fila, todo 
 - reschedule: si un predecesor se corre y la dependiente queda chocando, la dependiente se corre lo justo, sin cambiar
   su duración (modo "flexible" de monday; se miran TODOS sus predecesores, no solo el que cambió). Nunca la adelanta.
   La cadena sigue sola: el cambio de fechas de B dispara el de sus dependientes.
-  También al crear la dependencia: se corre solo esa dependiente, y solo si choca con la predecesora nueva.
+  También al crear la dependencia, pero solo la tarea que pasa a esperar, y solo si choca con la predecesora nueva. Lo
+  que ya esperaba a esa tarea sigue la cadena, como si alguien le hubiera cambiado la fecha.
 - No deja crear ciclos (A espera a B y B espera a A).
 - Una dependencia con una tarea de otro proyecto la crea quien es miembro de los dos: después, un cambio en una tarea
   mueve o frena a la otra.
