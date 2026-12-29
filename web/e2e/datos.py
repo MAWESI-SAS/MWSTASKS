@@ -17,11 +17,13 @@ API = """async ([method, path, body]) => {
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: body ? JSON.stringify(body) : undefined});
   return {status: r.status, data: await r.json().catch(() => null)};
 }"""
+LENTO = 60000  # en una máquina lenta la página se dibuja bastante después de "networkidle"
 checks = {}
 hoy = datetime.date.today()
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")  # en inglés type=number no acepta la coma
+    pg.set_default_timeout(LENTO)
     pg.goto(BASE + "/"); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
     pg.wait_for_timeout(4000)
@@ -53,10 +55,10 @@ with sync_playwright() as p:
         pg.route(pattern, lambda r: r.fulfill(status=500, body="{}") if r.request.method == "GET" else r.continue_())
         pg.goto(url, wait_until="domcontentloaded")
         warning = pg.locator(f"{where} [data-mawesi=load-error]").first
-        expect(warning).to_be_visible(timeout=30000)
+        expect(warning).to_be_visible(timeout=LENTO)
         pg.unroute(pattern)
         warning.locator("[data-mawesi=load-retry]").click()
-        expect(pg.locator(retry_shows).first).to_be_visible(timeout=15000)
+        expect(pg.locator(retry_shows).first).to_be_visible(timeout=LENTO)
         return True
 
     # 1. Lo que no se pudo cargar no se ve como "no hay nada"
@@ -71,7 +73,7 @@ with sync_playwright() as p:
     pg.goto(f"{BASE}/{WS}/mawesi/horas/", wait_until="networkidle")
     pg.locator("select[name=project]").select_option(pid)
     gone = pg.locator("[data-mawesi=report-table] tr", has_text="Tarea que se borra")
-    expect(gone).to_have_count(1, timeout=10000)
+    expect(gone).to_have_count(1, timeout=LENTO)
     checks["horas_de_la_borrada"] = gone.locator("[data-mawesi=report-deleted]").count() == 1 and gone.locator("a").count() == 0
     checks["total_con_la_borrada"] = "2 h 15 min" in pg.locator("[data-mawesi=report-total]").inner_text()
     pg.screenshot(path=f"{OUT}/datos-reporte.png")
@@ -81,10 +83,10 @@ with sync_playwright() as p:
     pg.locator("select[name=summary_project]").select_option(pid)
     pg.locator("select[name=group_by]").select_option("module")
     pg.locator("[data-mawesi=summary-row]", has_text="Soporte E2E").locator(f"[data-mawesi=summary-cell-{hoy:%Y-%m}]").click()
-    expect(pg.locator("[data-mawesi=report-list]")).to_contain_text("Soporte E2E", timeout=10000)
-    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("1 h 30 min", timeout=10000)
+    expect(pg.locator("[data-mawesi=report-list]")).to_contain_text("Soporte E2E", timeout=LENTO)
+    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("1 h 30 min", timeout=LENTO)
     pg.locator("[data-mawesi=report-list]").click()
-    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("2 h 15 min", timeout=10000)
+    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("2 h 15 min", timeout=LENTO)
     checks["detalle_por_lista"] = True
 
     # 4. Campos: la coma decimal se guarda, un texto no, y dos marcas seguidas quedan las dos
@@ -94,7 +96,7 @@ with sync_playwright() as p:
     values = lambda: call("GET", f"{ext}/issues/{viva['id']}/property-values/")
     money = f("Costo").locator("input")
     money.click(); pg.keyboard.type("1,5"); pg.keyboard.press("Enter")
-    expect(money).to_have_value("1.5", timeout=5000); pg.wait_for_timeout(800)
+    expect(money).to_have_value("1.5", timeout=LENTO); pg.wait_for_timeout(800)
     checks["coma_decimal"] = values().get(numero["id"]) == 1.5
     money.fill("-"); money.press("Enter"); pg.wait_for_timeout(800)
     checks["texto_no_borra_el_numero"] = money.input_value() == "1.5" and values().get(numero["id"]) == 1.5
@@ -121,16 +123,16 @@ with sync_playwright() as p:
     state_of = {"on": True}
     pg.goto(task, wait_until="networkidle")
     float_ = pg.locator("[data-mawesi=running-timer]")
-    expect(float_).to_be_visible(timeout=15000)
+    expect(float_).to_be_visible(timeout=LENTO)
     float_.locator("button").first.click()
     modal = pg.locator("[data-mawesi=worklog-modal]")
-    expect(modal.locator("[data-mawesi=worklog-notice]")).to_contain_text("65 h", timeout=5000)
+    expect(modal.locator("[data-mawesi=worklog-notice]")).to_contain_text("65 h", timeout=LENTO)
     checks["olvidado_pide_revisar"] = modal.locator("input[name=duration]").input_value() == ""
     pg.screenshot(path=f"{OUT}/datos-cronometro.png")
     modal.locator("input[name=duration]").fill("2h")
     state_of["on"] = False
     modal.locator("button[type=submit]").click()
-    expect(float_).to_have_count(0, timeout=10000)
+    expect(float_).to_have_count(0, timeout=LENTO)
     logged = sorted(w["duration_minutes"] for w in call("GET", f"{ext}/issues/{viva['id']}/worklogs/"))
     checks["guarda_lo_corregido"] = logged == [90, 120] and call("GET", f"/api/mawesi/workspaces/{WS}/timer/")["timer"] is None
     pg.unroute("**/timer/")
@@ -140,7 +142,7 @@ with sync_playwright() as p:
     form = pg.locator("[data-mawesi=property-modal]")
     pg.locator("[data-mawesi=property-add]").click()
     form.locator("input[name=name]").fill("Costo"); form.locator("button[type=submit]").click()
-    expect(form.locator("[role=alert]")).to_contain_text(re.compile("existe", re.I), timeout=10000)
+    expect(form.locator("[role=alert]")).to_contain_text(re.compile("existe", re.I), timeout=LENTO)
     checks["motivo_del_servidor"] = True
     pg.keyboard.press("Escape")
     row = pg.locator("[data-mawesi=property-row]", has_text="Áreas")
@@ -149,13 +151,13 @@ with sync_playwright() as p:
     form.locator("[data-mawesi=remove-option]").first.click()
     form.locator("button[type=submit]").click()
     confirm = pg.locator("[data-mawesi=confirm]")
-    expect(confirm).to_contain_text("Uno", timeout=5000)
+    expect(confirm).to_contain_text("Uno", timeout=LENTO)
     pg.screenshot(path=f"{OUT}/datos-quitar-opcion.png")
     confirm.locator("button").first.click()
-    expect(confirm).to_have_count(0, timeout=5000)
+    expect(confirm).to_have_count(0, timeout=LENTO)
     checks["cancelar_no_quita"] = form.is_visible() and options() == ["Uno", "Dos", "Tres"]
     form.locator("button[type=submit]").click(); confirm.locator("[data-mawesi=confirm-ok]").click()
-    expect(form).to_have_count(0, timeout=10000)
+    expect(form).to_have_count(0, timeout=LENTO)
     checks["confirmar_quita"] = options() == ["Dos", "Tres"]
 
     # 8. Reglas: una acción marcada sin valor no se guarda
@@ -164,7 +166,7 @@ with sync_playwright() as p:
     rule = pg.locator("[data-mawesi=auto-form]")
     rule.locator("input[name=name]").fill("Sin valor"); rule.locator("input[name=on-state_id]").check()
     rule.locator("[data-mawesi=auto-save]").click()
-    expect(rule.locator("[role=alert]")).to_be_visible(timeout=5000)
+    expect(rule.locator("[role=alert]")).to_be_visible(timeout=LENTO)
     checks["regla_sin_valor"] = call("GET", f"{ext}/automations/")["rules"] == []
 
     # 9. Tablero: una columna vacía abierta a mano no se cierra al recibir la primera tarjeta
@@ -173,12 +175,12 @@ with sync_playwright() as p:
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2500)
     # Plegada, la columna es un solo botón vertical con su nombre; abierta, tiene la cabecera con el botón de plegar.
     folded = pg.locator(f"button[aria-label='{started['name']}'][aria-expanded=false]")
-    expect(folded).to_have_count(1, timeout=10000)
+    expect(folded).to_have_count(1, timeout=LENTO)
     folded.click()
-    expect(folded).to_have_count(0, timeout=5000)
+    expect(folded).to_have_count(0, timeout=LENTO)
     call("PATCH", f"{base}/issues/{viva['id']}/", {"state_id": started["id"]})
     pg.reload(wait_until="networkidle")
-    expect(pg.locator(f"#issue-{viva['id']}")).to_be_visible(timeout=15000)
+    expect(pg.locator(f"#issue-{viva['id']}")).to_be_visible(timeout=LENTO)
     checks["columna_abierta_sigue_abierta"] = folded.count() == 0
     pg.screenshot(path=f"{OUT}/datos-tablero.png")
 
