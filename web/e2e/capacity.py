@@ -54,7 +54,7 @@ with sync_playwright() as p:
     checks["trabajo_restante"] = row.locator("[data-mawesi=capacity-work]").inner_text().startswith("100")
 
     # 2. Horas por día: 2 h no alcanzan para 100 h → fila roja
-    hours = row.locator("input[type=number]")
+    hours = row.locator("input[inputmode=decimal]")
     hours.fill("2")
     with pg.expect_response(lambda r: "/capacity/" in r.url and r.request.method == "PUT"):
         hours.press("Enter")

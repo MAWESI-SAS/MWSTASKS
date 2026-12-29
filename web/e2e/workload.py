@@ -86,7 +86,7 @@ with sync_playwright() as p:
         checks["sin_programar_lista_la_tarea_sin_fechas"] = sin.locator(f"text=Sin fechas {RUN}").count() == 1
 
         # Admin: 12 h por día → la celda deja de pasarse.
-        cap = fila.locator("input[type=number]")
+        cap = fila.locator("input[inputmode=decimal]")
         cap.fill("12")
         cap.press("Enter")
         pg.wait_for_timeout(1500)
