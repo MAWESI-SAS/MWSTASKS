@@ -32,6 +32,7 @@ DEFAULT_HOURS_PER_DAY = Decimal("8")
 MAX_HOURS_PER_DAY = Decimal("24")
 MAX_DAYS = 93  # un trimestre
 MAX_TASKS = 5000
+MAX_SPAN = 3660  # días: una fecha mal escrita (año 9999) no hace repartir el trabajo en millones de días
 CAL = Calendar()
 
 
@@ -55,8 +56,8 @@ def span(start, target):
 
 
 def spread(minutes: float, a: dt.date, b: dt.date) -> dict:
-    """{fecha: minutos} repartidos en partes iguales entre los días hábiles de [a, b]."""
-    days = [a + dt.timedelta(days=i) for i in range((b - a).days + 1)]
+    """{fecha: minutos} repartidos en partes iguales entre los días hábiles de [a, b] (hasta MAX_SPAN días)."""
+    days = [a + dt.timedelta(days=i) for i in range(min((b - a).days, MAX_SPAN) + 1)]
     work = [d for d in days if CAL.is_workday(d)] or [b]
     share = minutes / len(work)
     return {d: share for d in work}
@@ -162,7 +163,7 @@ def set_capacity(slug, member_id, hours, actor) -> dict:
         hours = Decimal(str(hours)).quantize(Decimal("0.01"))
     except (InvalidOperation, TypeError, ValueError):
         raise InvalidWorkload("Horas por día: escribe un número.")
-    if not Decimal(0) <= hours <= MAX_HOURS_PER_DAY:
+    if not hours.is_finite() or not Decimal(0) <= hours <= MAX_HOURS_PER_DAY:
         raise InvalidWorkload("Horas por día: de 0 a 24.")
     wm = WorkspaceMember.objects.filter(workspace__slug=slug, member_id=member_id, is_active=True).select_related("workspace").first()
     if wm is None:

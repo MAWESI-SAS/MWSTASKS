@@ -87,6 +87,13 @@ with sync_playwright() as p:
     r = call("POST", f"{base}/issues/{a['id']}/issue-relation/", {"relation_type": "blocked_by", "issues": [bb["id"]]})
     checks["circulo_rechazado"] = r["status"] == 400 and r["data"]["mawesi"] == "dependency_cycle"
 
+    # Una dependencia nueva que choca corre solo la tarea que pasa a esperar
+    c = call("POST", f"{base}/issues/", {"name": "Pruebas dep E2E", "state_id": todo["id"], "start_date": iso(1), "target_date": iso(2)})["data"]
+    call("POST", f"{base}/issues/{a['id']}/issue-relation/", {"relation_type": "blocking", "issues": [c["id"]]})
+    dates = lambda i: (lambda d: (d["start_date"], d["target_date"]))(call("GET", f"{base}/issues/{i['id']}/")["data"])
+    checks["al_crearla_corre_las_fechas"] = until(lambda: dates(c) == (iso(3), iso(4))) and dates(bb) == (iso(4), iso(6))
+    call("DELETE", f"{base}/issues/{c['id']}/")
+
     # 5. A se atrasa 4 días → B se corre lo justo (empieza cuando A termina) y conserva su duración
     call("PATCH", f"{base}/issues/{a['id']}/", {"target_date": iso(7)})
     get_b = lambda: call("GET", f"{base}/issues/{bb['id']}/")["data"]

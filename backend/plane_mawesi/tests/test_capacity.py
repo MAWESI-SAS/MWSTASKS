@@ -94,3 +94,12 @@ def test_fechas_en_la_zona_del_proyecto(project, create_user):
     c = Cycle.objects.create(name="Sprint 27", project=project, workspace=project.workspace, owned_by=create_user, timezone="UTC",
                              start_date=dt.datetime(2026, 10, 13, 5, 0, 1, tzinfo=utc), end_date=dt.datetime(2026, 10, 28, 4, 59, tzinfo=utc))
     assert C.cycle_dates(c) == (dt.date(2026, 10, 13), dt.date(2026, 10, 27))
+
+
+@pytest.mark.django_db
+def test_horas_que_no_son_un_numero(member_factory, workspace, project, cycle):
+    ana, c = member_factory("ana@example.com", ADMIN)
+    path = url(workspace, project, f"cycles/{cycle.id}/capacity/")
+    for value in ("nan", "inf", "snan"):
+        assert c.put(path, {"members": [{"member_id": str(ana.id), "hours_per_day": value}]}, format="json").status_code == 400
+    assert c.put(path, {"members": ["x"]}, format="json").status_code == 400

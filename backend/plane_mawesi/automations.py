@@ -32,17 +32,36 @@ from plane_mawesi.models import Automation, AutomationTrigger, TaskTemplate
 MARK = "mawesi-automation"
 MAX_RUNS_PER_ISSUE = 20
 MAX_DUE_DAYS = 365
+SEEN_SECONDS = 24 * 3600
 PRIORITIES = T.PRIORITIES
 
 
 # ---------- validación ----------
 
-def parse_rule(data, slug, project_id):
-    """Valida el cuerpo de POST/PATCH. Devuelve (campos, error)."""
-    in_project = {"workspace__slug": slug, "project_id": project_id}
+def _name(data):
     name = str(data.get("name") or "").strip()
-    if not name or len(name) > 120:
-        return None, "El nombre va de 1 a 120 letras."
+    return (name, None) if 0 < len(name) <= 120 else (None, "El nombre va de 1 a 120 letras.")
+
+
+def parse_change(data, rule, current, slug, project_id):
+    """Valida un PATCH. Apagar o renombrar no revisa el resto: una regla que apunta a algo que ya no está (una persona
+    que se fue, una lista borrada) se tiene que poder apagar. Devuelve (campos, error)."""
+    if set(data) <= {"name", "enabled"} and (not data.get("enabled") or rule.enabled):
+        fields = {"enabled": bool(data["enabled"])} if "enabled" in data else {}
+        if "name" in data:
+            fields["name"], error = _name(data)
+            if error:
+                return None, error
+        return fields, None
+    return parse_rule({**current, **data}, slug, project_id)
+
+
+def parse_rule(data, slug, project_id):
+    """Valida una regla entera. Devuelve (campos, error)."""
+    in_project = {"workspace__slug": slug, "project_id": project_id}
+    name, error = _name(data)
+    if error:
+        return None, error
     trigger = data.get("trigger")
     if trigger not in AutomationTrigger.values:
         return None, "Elige cuándo se dispara."
@@ -146,10 +165,19 @@ def on_activity(sender, instance, created, **kwargs):
         dispatch(instance)
 
 
+def _first_time(row) -> bool:
+    """Cada fila del historial dispara una sola vez, aunque la lean dos tareas `issue_activity` de la misma tarea que
+    corrieron a la vez (o la señal y la tarea). Sin caché, mejor de más que de menos."""
+    try:
+        return bool(cache.add(f"mawesi-activity:{row.pk}", 1, SEEN_SECONDS))
+    except Exception:  # noqa: BLE001 - Redis caído: no puede frenar el guardado del historial
+        return True
+
+
 def dispatch(instance):
     """Barato: solo encola si hay reglas activas que coinciden. Cada fila pasa también por las dependencias
     (dependencies.dispatch): mismo disparo, otra lógica."""
-    if instance.issue_id is None:
+    if instance.issue_id is None or not _first_time(instance):
         return
     dependencies.dispatch(instance)
     event = event_of(instance)
@@ -193,11 +221,16 @@ def _apply(rule, issue):
         Issue.objects.filter(pk=issue.pk).update(priority=a["priority"], updated_at=timezone.now())
         issue.priority = a["priority"]
         _record(issue, actor, "priority", old, a["priority"])
-    for uid in a.get("assignee_ids", []):
-        if not IssueAssignee.objects.filter(issue=issue, assignee_id=uid).exists():
+    if a.get("assignee_ids"):
+        before = [str(u) for u in IssueAssignee.objects.filter(issue=issue).values_list("assignee_id", flat=True)]
+        # Quien ya no está en el proyecto no se asigna: la tarea quedaría a nombre de alguien que no la ve.
+        new = [str(u) for u in ProjectMember.objects.filter(
+            project_id=pid, member_id__in=a["assignee_ids"], is_active=True, role__gte=15, member__is_active=True,
+        ).exclude(member_id__in=before).values_list("member_id", flat=True)]
+        for uid in new:
             IssueAssignee.objects.create(issue=issue, assignee_id=uid, project_id=pid, workspace_id=wid)
-            member = IssueAssignee.objects.filter(issue=issue, assignee_id=uid).select_related("assignee").first()
-            _record(issue, actor, "assignees", "", member.assignee.display_name, None, uid)
+        if new:  # como al asignar a mano: historial, suscripción y aviso. "Responsables" no dispara reglas
+            dependencies.notify_change(issue, {"assignee_ids": before}, {"assignee_ids": before + new}, actor)
     for lid in a.get("label_ids", []):
         if not IssueLabel.objects.filter(issue=issue, label_id=lid).exists():
             label = IssueLabel.objects.create(issue=issue, label_id=lid, project_id=pid, workspace_id=wid).label

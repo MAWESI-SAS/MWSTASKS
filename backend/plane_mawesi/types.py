@@ -158,9 +158,9 @@ def remove(project, issue_type):
     now = timezone.now()
     with transaction.atomic():
         Issue.all_objects.filter(project_id=project.id, type=issue_type).update(type=None)
-        TypeField.objects.filter(issue_type=issue_type).update(deleted_at=now)
-        ModuleType.objects.filter(issue_type=issue_type).update(deleted_at=now)
-        ProjectIssueType.objects.filter(issue_type=issue_type).update(deleted_at=now)
+        # Solo lo de este proyecto: el tipo puede estar también en otro (Plane los guarda por workspace).
+        for model in (TypeField, ModuleType, ProjectIssueType):
+            model.objects.filter(project_id=project.id, issue_type=issue_type).update(deleted_at=now)
         if not ProjectIssueType.objects.filter(issue_type=issue_type).exists():
             IssueType.objects.filter(pk=issue_type.pk).update(deleted_at=now)
 

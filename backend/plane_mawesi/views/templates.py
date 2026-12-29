@@ -75,7 +75,9 @@ class TemplateDetailEndpoint(PlaneSessionAPIView):
         t, denied = self._editable(request, slug, project_id, template_id)
         if denied:
             return denied
-        fields, error = T.parse_template({**template_data(t), **request.data}, slug, project_id)
+        saved = template_data(t)
+        kept = {"assignee_ids", "module_id"} - set(request.data)  # lo que puede apuntar a algo que ya no está
+        fields, error = T.parse_template({**saved, **request.data}, slug, project_id, kept=kept)
         if error:
             return _bad(error)
         for k, v in fields.items():

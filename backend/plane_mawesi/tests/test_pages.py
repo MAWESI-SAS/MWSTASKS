@@ -1,11 +1,14 @@
 # Copyright (c) 2026-present MAWESI S.A.S.
 # SPDX-License-Identifier: AGPL-3.0-only
 """Convertir HTML al documento del editor: el servidor `live` se simula."""
+import json
+
 import pytest
 import requests
 from rest_framework.test import APIClient
 
-from plane.db.models import APIToken
+from plane.bgtasks.page_version_task import track_page_version
+from plane.db.models import APIToken, Page, PageVersion
 
 from plane_mawesi.tests.conftest import GUEST, MEMBER
 
@@ -61,3 +64,16 @@ class TestConvertirPagina:
         assert send() == 502
         live.side_effect = requests.ConnectionError("sin red")
         assert send() == 502
+
+
+@pytest.mark.django_db
+def test_se_guarda_el_historial_de_versiones(workspace, create_user):
+    """La tarea de Plane lee `page.description`, que no existe en 1.5 (ver apps.py)."""
+    page = Page.objects.create(workspace=workspace, owned_by=create_user, name="Guía",
+                               description_html="<p>uno</p>", description_json={"type": "doc"})
+    track_page_version(str(page.id), json.dumps({"description_html": "<p></p>"}), str(create_user.id))
+    version = PageVersion.objects.get(page=page)
+    assert version.description_html == "<p>uno</p>" and version.description_json == {"type": "doc"}
+    Page.objects.filter(pk=page.pk).update(description_html="<p>dos</p>")
+    track_page_version(str(page.id), json.dumps({"description_html": "<p>uno</p>"}), str(create_user.id))
+    assert PageVersion.objects.get(page=page).description_html == "<p>dos</p>"  # misma persona, menos de 10 min

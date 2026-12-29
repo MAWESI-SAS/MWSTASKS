@@ -128,8 +128,10 @@ proyecto → Tablero → Dependencias (todo prendido por defecto):
 - **Soltar al desbloquearse:** al resolverse lo último que esperaba, queda en el historial y, si estaba en "Blocked",
   pasa a la primera columna por hacer (con el aviso de Plane). Si el proyecto no tiene una, vuelve al backlog.
 - **Correr fechas:** si una tarea se atrasa, sus dependientes se corren lo justo para no chocar (todas sus predecesoras
-  cuentan; nunca se adelantan). La cadena sigue sola.
-- No se pueden crear círculos. La tarjeta muestra "Bloqueada (n)" o "Fechas" si choca.
+  cuentan; nunca se adelantan). La cadena sigue sola. Al crear una dependencia se corre la tarea que pasa a
+  esperar, solo si choca con la que espera, y después su cadena. Lo demás que esperaba a la misma tarea no se mueve.
+- Una dependencia entre dos proyectos la crea quien es miembro de los dos.
+- No se pueden crear círculos (tampoco en lote desde ClickUp: esos pares vuelven en `circulares`). La tarjeta muestra "Bloqueada (n)" o "Fechas" si choca.
 
 Las dependencias de ClickUp (waiting on / blocking) se copian con la migración y el `--prune` nocturno de la copia
 incremental (`"relation_type": "blocked_by"` en `/api/v1/mawesi/workspaces/<slug>/relations/`).
@@ -146,4 +148,6 @@ docker compose exec -T mwstasks-api python manage.py mawesi_agents --workspace m
 `agentes.json`: `[{"email", "name", "title", "projects": ["*"] | ["TQ", ...], "avatar_b64", "active"}]`. Idempotente.
 Por stdout sale `{"email", "token"}` solo para tokens nuevos (Plane no los vuelve a mostrar); el resumen va a stderr.
 `--rotate` cambia todos los tokens. `"active": false` da de baja: lo hecho queda a su nombre y el token deja de servir.
-El comando no toca a una persona que ya exista con ese correo.
+Con una lista de proyectos, sale de los que ya no están en ella. Si falla la subida del avatar, el token nuevo sale igual y
+la próxima corrida reintenta solo el avatar.
+El comando no toca a una persona que ya exista con ese correo (tampoco la da de baja).

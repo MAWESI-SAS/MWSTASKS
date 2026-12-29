@@ -19,6 +19,7 @@ from plane.api.views.base import BaseAPIView as PlaneKeyAPIView
 from plane.app.permissions import ROLE
 from plane.db.models import Issue, IssueRelation, WorkspaceMember
 
+from plane_mawesi import dependencies as D
 from plane_mawesi.responses import fixed_error
 
 MAX_PAIRS = 1000
@@ -44,7 +45,8 @@ def _pairs(raw, directed=False):
 
 class RelationsBatchKeyEndpoint(PlaneKeyAPIView):
     """POST {"external_source": "clickup", "relation_type"?: "relates_to"|"blocked_by", "pairs": [[ext_a, ext_b], ...]}
-    -> {"creadas", "ya_estaban", "sin_tarea"} (+ "convertidas" con blocked_by). Solo admins del workspace: las relaciones cruzan proyectos."""
+    -> {"creadas", "ya_estaban", "sin_tarea"} (con blocked_by, también "convertidas" y "circulares": los pares que no se
+    crearon porque cerraban un círculo). Solo admins del workspace: las relaciones cruzan proyectos."""
 
     def post(self, request, slug):
         if not WorkspaceMember.objects.filter(
@@ -82,8 +84,20 @@ class RelationsBatchKeyEndpoint(PlaneKeyAPIView):
             linked.add(frozenset((x, y)))
             if t == RELATES_TO and deleted is None:
                 plain[frozenset((x, y))] = pk
-        converted = 0
+        converted, circular = 0, []
         if rtype == BLOCKED_BY:
+            # Lo que cierra un círculo no se crea (tampoco entre pares de este mismo pedido): sus fechas se correrían
+            # una a la otra sin fin.
+            after, allowed = D.graph(found[0][0]["workspace_id"]) if found else {}, []
+            for a, b in found:
+                pair, dependent, pred = frozenset((a["id"], b["id"])), str(a["id"]), str(b["id"])
+                if pair not in linked or pair in plain:
+                    if pred in D.reach(after, dependent):
+                        circular.append([a["external_id"], b["external_id"]])
+                        continue
+                    after[pred].add(dependent)
+                allowed.append((a, b))
+            found = allowed
             for a, b in found:
                 pk = plain.pop(frozenset((a["id"], b["id"])), None)
                 if pk is not None:
@@ -104,7 +118,9 @@ class RelationsBatchKeyEndpoint(PlaneKeyAPIView):
             if frozenset((a["id"], b["id"])) not in linked
         ]
         IssueRelation.objects.bulk_create(new, batch_size=500, ignore_conflicts=True)
-        out = {"creadas": len(new), "ya_estaban": len(found) - len(new) - converted, "sin_tarea": len(pairs) - len(found)}
+        out = {"creadas": len(new), "ya_estaban": len(found) - len(new) - converted,
+               "sin_tarea": len(pairs) - len(found) - len(circular)}
         if rtype == BLOCKED_BY:
             out["convertidas"] = converted
+            out["circulares"] = circular
         return Response(out, status=status.HTTP_200_OK)

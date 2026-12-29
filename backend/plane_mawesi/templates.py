@@ -45,8 +45,10 @@ def _priority(value):
     return value
 
 
-def parse_template(data, slug, project_id):
-    """Valida el cuerpo de POST/PATCH. Devuelve (campos, error)."""
+def parse_template(data, slug, project_id, kept=()):
+    """Valida el cuerpo de POST/PATCH. Devuelve (campos, error). `kept`: campos que ya estaban guardados y el pedido no
+    trae: no se revisan ni se devuelven (una persona que se fue no impide renombrar la plantilla)."""
+    data = {k: v for k, v in data.items() if k not in kept}
     try:
         name = str(data.get("name") or "").strip()
         if not name or len(name) > MAX_NAME:
@@ -76,6 +78,7 @@ def parse_template(data, slug, project_id):
             "assignee_ids": sorted(members), "checklist": _clean_items(data.get("checklist") or []),
             "subtasks": clean_subtasks, "add_parent_name": bool(data.get("add_parent_name", True)),
         }
+        fields = {k: v for k, v in fields.items() if k not in kept}
     except (ValueError, TypeError, AttributeError) as e:
         return None, str(e) if isinstance(e, ValueError) else "Datos inválidos."
     return fields, None

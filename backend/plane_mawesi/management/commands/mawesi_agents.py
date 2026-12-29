@@ -38,5 +38,7 @@ class Command(BaseCommand):
             if r.token:
                 self.stdout.write(json.dumps({"email": r.email, "token": r.token}))
             state = "baja" if not agent.active else ("nuevo" if r.created else "ya existía")
-            self.stderr.write(f"{r.email}: {state} | avatar {'sí' if r.avatar else 'igual'} | "
-                              f"proyectos {','.join(r.projects) or '-'} | token {'nuevo' if r.token else 'igual'}")
+            avatar = f"ERROR ({r.avatar_error})" if r.avatar_error else "sí" if r.avatar else "igual"
+            left = f" (salió de {','.join(r.removed)})" if r.removed else ""
+            self.stderr.write(f"{r.email}: {state} | avatar {avatar} | "
+                              f"proyectos {','.join(r.projects) or '-'}{left} | token {'nuevo' if r.token else 'igual'}")

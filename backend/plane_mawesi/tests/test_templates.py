@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import pytest
 
-from plane.db.models import Issue, IssueAssignee, Module, ModuleIssue
+from plane.db.models import Issue, IssueAssignee, Module, ModuleIssue, ProjectMember
 
 from plane_mawesi import templates as T
 from plane_mawesi.tests.conftest import ADMIN, GUEST, MEMBER
@@ -100,3 +100,12 @@ class TestTemplatesApi:
         tid = ana.post(url(workspace, project), FASES, format="json").json()["id"]
         r = ana.post(url(workspace, project, f"{tid}/apply/"), {"name": "X", "module_id": str(ajena.id)}, format="json")
         assert r.status_code == 400 and not Issue.objects.filter(name="X").exists()
+
+    def test_renombrar_una_plantilla_con_alguien_que_se_fue(self, member_factory, workspace, project):
+        ana, _ = member_factory("ana@example.com", MEMBER)
+        _, admin = member_factory("admin@example.com", ADMIN)
+        tid = admin.post(url(workspace, project), {**FASES, "assignee_ids": [str(ana.id)]}, format="json").json()["id"]
+        ProjectMember.objects.filter(member=ana).update(is_active=False)
+        r = admin.patch(url(workspace, project, f"{tid}/"), {"name": "Otra"}, format="json")
+        assert r.status_code == 200 and r.json()["name"] == "Otra" and r.json()["assignee_ids"] == [str(ana.id)]
+        assert admin.patch(url(workspace, project, f"{tid}/"), {"assignee_ids": [str(ana.id)]}, format="json").status_code == 400

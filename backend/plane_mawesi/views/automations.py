@@ -65,7 +65,7 @@ class AutomationDetailEndpoint(PlaneSessionAPIView):
         rule = _rules(slug, project_id).filter(pk=rule_id).first()
         if rule is None:
             return NOT_FOUND()
-        fields, error = A.parse_rule({**rule_data(rule), **request.data}, slug, project_id)
+        fields, error = A.parse_change(request.data, rule, rule_data(rule), slug, project_id)
         if error:
             return _bad(error)
         for k, v in fields.items():

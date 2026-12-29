@@ -145,10 +145,11 @@ CATALOG = {
     # Relaciones en lote
     ("POST", W + "relations/"): op(
         "Relaciones en lote por id externo", "Hasta 1.000 pares `[a, b]` de ids externos (p. ej. de ClickUp). "
-        "`relation_type`: relates_to (por defecto) o blocked_by (`a` espera a `b`). Solo crea lo que falta.",
+        "`relation_type`: relates_to (por defecto) o blocked_by (`a` espera a `b`). Solo crea lo que falta. "
+        "`circulares`: los pares de blocked_by que no se crearon porque cerraban un círculo.",
         "Solo admins del workspace (cruza proyectos).",
         body={"external_source": "clickup", "relation_type": "blocked_by", "pairs": [["86a1", "86a2"]]},
-        resp={"creadas": 1, "ya_estaban": 0, "sin_tarea": 0, "convertidas": 0}),
+        resp={"creadas": 1, "ya_estaban": 0, "sin_tarea": 0, "convertidas": 0, "circulares": []}),
     # Dependencias y tablero
     ("GET", P + "dependencies/"): op("Bloqueos de varias tareas", "Solo las bloqueadas o con fechas que chocan con "
                                      "las tareas de las que dependen.", MEMBERS, query=[IDS],

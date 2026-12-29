@@ -33,6 +33,14 @@ with sync_playwright() as p:
         assert r["status"] < 400, (method, path, r)
         return r["data"]
 
+    def until(get, want):
+        """Repite la lectura hasta que da lo esperado (o pasan 30 s)."""
+        for _ in range(60):
+            if get() == want:
+                return True
+            pg.wait_for_timeout(500)
+        return False
+
     for old in call("GET", f"/api/workspaces/{WS}/projects/"):
         if old["identifier"] == "DAT":
             call("DELETE", f"/api/workspaces/{WS}/projects/{old['id']}/")
@@ -96,16 +104,15 @@ with sync_playwright() as p:
     values = lambda: call("GET", f"{ext}/issues/{viva['id']}/property-values/")
     money = f("Costo").locator("input")
     money.click(); pg.keyboard.type("1,5"); pg.keyboard.press("Enter")
-    expect(money).to_have_value("1.5", timeout=LENTO); pg.wait_for_timeout(800)
-    checks["coma_decimal"] = values().get(numero["id"]) == 1.5
+    expect(money).to_have_value("1.5", timeout=LENTO)
+    checks["coma_decimal"] = until(lambda: values().get(numero["id"]), 1.5)
     money.fill("-"); money.press("Enter"); pg.wait_for_timeout(800)
     checks["texto_no_borra_el_numero"] = money.input_value() == "1.5" and values().get(numero["id"]) == 1.5
     f("Áreas").locator("button").click()
     for name in ("Uno", "Tres"):  # seguidas, sin esperar al servidor
         f("Áreas").locator("label", has_text=name).click()
-    pg.wait_for_timeout(2000)
     chosen = {o["id"] for o in varias["options"] if o["name"] in ("Uno", "Tres")}
-    checks["dos_marcas_seguidas"] = set(values().get(varias["id"]) or []) == chosen
+    checks["dos_marcas_seguidas"] = until(lambda: set(values().get(varias["id"]) or []), chosen)
     panel.locator("h5").click()
 
     # 5. Estimado: se ve cómo se entendió lo escrito ("8" son minutos)
@@ -158,7 +165,7 @@ with sync_playwright() as p:
     checks["cancelar_no_quita"] = form.is_visible() and options() == ["Uno", "Dos", "Tres"]
     form.locator("button[type=submit]").click(); confirm.locator("[data-mawesi=confirm-ok]").click()
     expect(form).to_have_count(0, timeout=LENTO)
-    checks["confirmar_quita"] = options() == ["Dos", "Tres"]
+    checks["confirmar_quita"] = until(options, ["Dos", "Tres"])
 
     # 8. Reglas: una acción marcada sin valor no se guarda
     pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/mawesi-reglas/", wait_until="networkidle")
@@ -192,8 +199,8 @@ with sync_playwright() as p:
     before = hours.input_value()
     hours.fill(""); hours.press("Enter"); pg.wait_for_timeout(1000)
     checks["vacio_no_guarda_cero"] = hours.input_value() == before != "0"
-    hours.fill("7,5"); hours.press("Enter"); pg.wait_for_timeout(1500)
-    checks["horas_con_coma"] = hours.input_value() == "7.5"
+    hours.fill("7,5"); hours.press("Enter")
+    checks["horas_con_coma"] = until(hours.input_value, "7.5")
     hours.fill(before); hours.press("Enter"); pg.wait_for_timeout(1000)
 
     call("DELETE", f"{base}/")

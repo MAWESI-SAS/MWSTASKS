@@ -63,7 +63,7 @@ def _minutes(value, name) -> Optional[int]:
         return None
     try:
         minutes = int(round(float(value)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # "inf" desborda
         raise InvalidEstimate(f"{name}: escribe un número de minutos.")
     if not 0 <= minutes <= MAX_MINUTES:
         raise InvalidEstimate(f"{name}: va de 0 a {MAX_MINUTES // 60} horas.")

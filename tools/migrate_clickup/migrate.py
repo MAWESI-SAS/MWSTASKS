@@ -36,6 +36,7 @@ def send_relations(pl: Plane, pairs, relation_type="relates_to") -> collections.
                       "pairs": [list(p) for p in pairs[k:k + RELATIONS_PER_CALL]]})
         for key in ("creadas", "ya_estaban", "sin_tarea", "convertidas"):
             out[key] += int((r or {}).get(key) or 0)
+        out["circulares"] += len((r or {}).get("circulares") or [])  # pares que no se crearon: cerraban un círculo
     return out
 
 
