@@ -36,7 +36,7 @@ with sync_playwright() as p:
     get = "async (p) => (await fetch(p, {credentials:'include'})).json()"
     pid = next(x["id"] for x in pg.evaluate(get, f"/api/workspaces/{WS}/projects/") if x["identifier"] == "CQA")
     iss = pg.evaluate(get, f"/api/workspaces/{WS}/projects/{pid}/issues/")
-    iid = (iss["results"] if isinstance(iss, dict) else iss)[0]["id"]
+    iid = next(x["id"] for x in (iss["results"] if isinstance(iss, dict) else iss) if x["sequence_id"] == 1)  # la que se abre abajo
 
     # 1) Ajustes del proyecto: la entrada "Campos" existe y lleva a la página
     pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/", wait_until="networkidle"); pg.wait_for_timeout(1500)

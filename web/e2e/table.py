@@ -59,6 +59,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(800)
     pg.keyboard.press("Escape")
     # 3. Campo propio de texto: se guarda con Enter
+    show_field = lambda: pg.locator("th", has_text=FIELD).scroll_into_view_if_needed()  # solo se dibujan las columnas a la vista
+    show_field()
     cell = row.locator(f'[data-mawesi=cell-prop-text][data-mawesi-field="{FIELD}"]')
     cell.locator("input").fill("Tecnoquímicas")
     cell.locator("input").press("Enter")
@@ -83,6 +85,7 @@ with sync_playwright() as p:
     pg.reload(wait_until="networkidle"); pg.wait_for_timeout(2500)
     pg.locator("input[name=search]").fill(name)
     row = pg.locator("[data-mawesi=table-row]", has_text=name)
+    show_field()
     checks["persiste"] = target["name"] in row.locator("[data-mawesi=cell-state]").inner_text() \
         and row.locator(f'[data-mawesi=cell-prop-text][data-mawesi-field="{FIELD}"] input').input_value() == "Tecnoquímicas"
 

@@ -224,9 +224,12 @@ CATALOG = {
                              "envejecimiento.", MEMBERS,
                              query=[("days", "14, 30, 90 o 180.", False), ("module", "Solo esta lista.", False)]),
     # Otras
-    ("GET", P + "table/"): op("Vista Tabla", "Tareas abiertas con horas y campos propios como columnas (hasta 3.000).",
+    ("GET", P + "table/"): op("Vista Tabla", "Tareas abiertas con horas y campos propios como columnas (hasta 3.000, las "
+                             "más nuevas; `truncated` avisa que hay más).",
                               MEMBERS, query=[("module", "Solo esta lista.", False),
-                                              ("closed", "1 = incluir cerradas.", False)]),
+                                              ("closed", "1 = incluir cerradas.", False),
+                                              ("search", "Solo las que tienen este texto en el nombre o en el código (TQ-123).",
+                                               False)]),
     ("GET", W + "workload/"): op(
         "Carga de trabajo", "Por persona y por día (la vista Workload de ClickUp), de todos los proyectos donde quien llama es "
         "admin o miembro. El restante de cada tarea abierta se reparte en partes iguales entre los días hábiles de su inicio "

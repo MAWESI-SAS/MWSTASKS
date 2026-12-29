@@ -258,7 +258,7 @@ const ES = {
   "table.export": "Exportar CSV",
   "table.count": "tareas",
   "table.closed": "Mostrar cerradas",
-  "table.truncated": "Se muestran las primeras 3000 tareas. Elegí una lista para ver el resto.",
+  "table.truncated": "Se muestran las 3000 tareas más nuevas. La búsqueda mira todas; para ver el resto, elegí una lista.",
   "table.priority": "Prioridad",
   "table.save_error": "No se pudo guardar el cambio. Se dejó como estaba.",
   "table.select_all": "Marcar todas",
@@ -769,7 +769,7 @@ const EN: Record<Key, string> = {
   "table.export": "Export CSV",
   "table.count": "work items",
   "table.closed": "Show closed",
-  "table.truncated": "Showing the first 3000 work items. Pick a list to see the rest.",
+  "table.truncated": "Showing the 3000 newest work items. Search covers all of them; pick a list to see the rest.",
   "table.priority": "Priority",
   "table.save_error": "The change could not be saved. It was undone.",
   "table.select_all": "Select all",
@@ -1028,8 +1028,11 @@ const EN: Record<Key, string> = {
 
 export type TKey = Key;
 
+// Siempre las mismas dos funciones: si `t` cambiara en cada dibujo, nada que la reciba se podría memorizar.
+const inSpanish = (key: Key): string => ES[key];
+const inEnglish = (key: Key): string => EN[key];
+
 export const useT = () => {
   const { currentLocale } = useTranslation();
-  const dict: Record<Key, string> = String(currentLocale).startsWith("es") ? ES : EN;
-  return (key: Key) => dict[key];
+  return String(currentLocale).startsWith("es") ? inSpanish : inEnglish;
 };

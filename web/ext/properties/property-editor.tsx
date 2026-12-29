@@ -15,7 +15,15 @@ import { Toggle } from "../ui/toggle";
 import { LinkChip } from "./link-chip";
 import type { TProperty, TValue } from "./service";
 
-type Props = { prop: TProperty; value: TValue; projectId: string; disabled?: boolean; onSave: (v: TValue) => void };
+type Props = {
+  prop: TProperty;
+  value: TValue;
+  projectId: string;
+  disabled?: boolean;
+  /** Nombre para lectores de pantalla. Sin él, el del campo. */
+  label?: string;
+  onSave: (v: TValue) => void;
+};
 
 /** Mismo aspecto que los botones "transparent-with-text" de las propiedades de Plane. */
 export const GHOST =
@@ -23,7 +31,7 @@ export const GHOST =
   "placeholder:text-placeholder hover:bg-layer-transparent-hover focus:bg-layer-transparent-hover disabled:cursor-not-allowed";
 
 /** Texto, URL, número y fecha: se guarda al salir del campo o con Enter. */
-function TextLike({ prop, value, disabled, onSave, autoFocus, onDone }: Props & { autoFocus?: boolean; onDone?: () => void }) {
+function TextLike({ prop, value, disabled, label, onSave, autoFocus, onDone }: Props & { autoFocus?: boolean; onDone?: () => void }) {
   const t = useT();
   const [draft, setDraft] = useState(value == null ? "" : String(value));
   const cancelled = useRef(false);
@@ -50,6 +58,7 @@ function TextLike({ prop, value, disabled, onSave, autoFocus, onDone }: Props & 
       value={draft}
       disabled={disabled}
       autoFocus={autoFocus}
+      aria-label={label ?? prop.name}
       placeholder={t("fields.empty_value")}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -92,12 +101,14 @@ function UrlField(props: Props) {
 }
 
 /** Lista desplegable nativa con aspecto transparente y flecha al pasar el mouse (como Plane). */
-export function GhostSelect({ value, disabled, onSave, children, testId }: { value: string; disabled?: boolean; onSave: (v: string) => void; children: React.ReactNode; testId: string }) {
+type TGhostSelect = { value: string; disabled?: boolean; label: string; onSave: (v: string) => void; children: React.ReactNode; testId: string };
+export function GhostSelect({ value, disabled, label, onSave, children, testId }: TGhostSelect) {
   return (
     <div className="group relative w-full">
       <select
         className={`${GHOST} cursor-pointer appearance-none pr-6 ${value ? "" : "text-placeholder"}`}
         disabled={disabled}
+        aria-label={label}
         value={value}
         onChange={(e) => onSave(e.target.value)}
         data-mawesi-input={testId}
@@ -109,8 +120,13 @@ export function GhostSelect({ value, disabled, onSave, children, testId }: { val
   );
 }
 
+/** Al abrir una lista cerca del borde, desplaza lo justo para que se vea entera. */
+const intoView = (el: HTMLElement | null) => {
+  el?.scrollIntoView({ block: "nearest" });
+};
+
 /** Selección múltiple: botón transparente con las opciones elegidas y lista con casillas. */
-function MultiSelect({ prop, value, disabled, onSave }: Props) {
+function MultiSelect({ prop, value, disabled, label, onSave }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -128,12 +144,20 @@ function MultiSelect({ prop, value, disabled, onSave }: Props) {
   const names = prop.options.filter((o) => o.id && selected.includes(o.id)).map((o) => o.name);
   return (
     <div className="group relative w-full" ref={ref}>
-      <button type="button" disabled={disabled} onClick={() => setOpen(!open)} className={`${GHOST} flex items-center justify-between gap-1`} data-mawesi-input="multi_select">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+        className={`${GHOST} flex items-center justify-between gap-1`}
+        aria-label={[label ?? prop.name, ...names].join(", ")}
+        aria-expanded={open}
+        data-mawesi-input="multi_select"
+      >
         <span className={`truncate ${names.length ? "" : "text-placeholder"}`}>{names.length ? names.join(", ") : t("fields.empty_value")}</span>
         <ChevronDown className="hidden size-3.5 shrink-0 text-tertiary group-hover:inline" />
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-subtle bg-surface-1 p-1 shadow-raised-200">
+        <div ref={intoView} className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-subtle bg-surface-1 p-1 shadow-raised-200">
           {prop.options.map((o) => (
             <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-body-xs-regular hover:bg-layer-transparent-hover">
               <input type="checkbox" checked={!!o.id && selected.includes(o.id)} onChange={() => o.id && toggle(o.id)} />
@@ -146,7 +170,7 @@ function MultiSelect({ prop, value, disabled, onSave }: Props) {
   );
 }
 
-const MemberSelect = observer(function MemberSelect({ value, projectId, disabled, onSave }: Props) {
+const MemberSelect = observer(function MemberSelect({ prop, value, projectId, disabled, label, onSave }: Props) {
   const t = useT();
   const {
     getUserDetails,
@@ -154,7 +178,7 @@ const MemberSelect = observer(function MemberSelect({ value, projectId, disabled
   } = useMember();
   const ids = getProjectMemberIds(projectId, false) ?? [];
   return (
-    <GhostSelect value={typeof value === "string" ? value : ""} disabled={disabled} onSave={(v) => onSave(v || null)} testId="member">
+    <GhostSelect value={typeof value === "string" ? value : ""} disabled={disabled} label={label ?? prop.name} onSave={(v) => onSave(v || null)} testId="member">
       <option value="">{t("fields.empty_value")}</option>
       {ids.map((id) => (
         <option key={id} value={id}>
@@ -167,17 +191,17 @@ const MemberSelect = observer(function MemberSelect({ value, projectId, disabled
 
 export function PropertyEditor(props: Props) {
   const t = useT();
-  const { prop, value, disabled, onSave } = props;
+  const { prop, value, disabled, label = props.prop.name, onSave } = props;
   switch (prop.type) {
     case "checkbox":
       return (
         <div className="flex h-7.5 items-center px-2">
-          <Toggle value={value === true} onChange={(v) => onSave(v)} disabled={disabled} label={prop.name} />
+          <Toggle value={value === true} onChange={(v) => onSave(v)} disabled={disabled} label={label} />
         </div>
       );
     case "select":
       return (
-        <GhostSelect value={typeof value === "string" ? value : ""} disabled={disabled} onSave={(v) => onSave(v || null)} testId="select">
+        <GhostSelect value={typeof value === "string" ? value : ""} disabled={disabled} label={label} onSave={(v) => onSave(v || null)} testId="select">
           <option value="">{t("fields.empty_value")}</option>
           {prop.options.map((o) => (
             <option key={o.id} value={o.id}>

@@ -57,6 +57,13 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   5 a la vez: PATCH de la tarea, y para la lista `POST …/issues/<id>/modules/` (`modules` + `removed_modules`: queda solo
   en la nueva). Historial, avisos, reglas y dependencias como a mano. Las rechazadas vuelven atrás y quedan marcadas; el aviso de dependencias por tarea se calla
   (`withoutDependencyToast`) y sale un resumen. E2E `web/e2e/table.py`.
+  Solo se dibujan las filas y las columnas de campos a la vista (`table/window.ts`): con 865 tareas y 18 campos la página
+  tenía 450.000 nodos y cada tecla tardaba segundos. Condiciones para que siga andando: toda fila mide `ROW_HEIGHT` justo,
+  toda columna de campo `PROPERTY_WIDTH`, y lo que recibe `TableRow` no cambia si no cambian sus datos (por eso `useT`
+  devuelve siempre la misma función). Buscar, ordenar, marcar y exportar trabajan sobre todas las filas. Si el servidor no
+  manda todas (`truncated`, tope `MAX_ROWS`), busca él (`?search=`). E2E `web/e2e/table_big.py`.
+- Filtros en la URL (`lib/use-url-filters.ts`): la Tabla (`module`, `closed`, `q`, `sort`) y Horas. Así siguen ahí al abrir
+  una tarea y volver.
 - El aviso del cronómetro (`worklog/running-timer.tsx`) se monta en el envoltorio de `top-navigation-root`, fuera de
   `.mawesi-topbar` (que pinta todo en blanco).
 - Carga de trabajo: `:workspaceSlug/mawesi/carga` (misma cadena de layouts que Horas) + ítem en
@@ -75,7 +82,8 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 - SLA (`plane_mawesi/sla.py`, `views/sla.py`, tabla `mawesi_sla_policies`): una política por proyecto (plazo por
   prioridad en horas hábiles, horario, días, festivos de Colombia, lista opcional). Se configura en
   `…/settings/projects/:projectId/mawesi-sla` (ítem "SLA" junto a "Campos"). Chip en la tarjeta (envoltorio de
-  `all-properties`, pedidos juntados con `lib/batcher.ts`) y panel "Tiempo y SLA" en el peek y el detalle. El tiempo
+  `all-properties`, pedidos juntados con `lib/batcher.ts` y repetidos cada minuto con un reloj por pestaña,
+  `lib/refresh.ts`; sin política en el proyecto no se piden) y panel "Tiempo y SLA" en el peek y el detalle. El tiempo
   por estado sale de `IssueActivity(field="state")`; los cerrados usan `Issue.completed_at`.
 - Plantillas de tarea (`plane_mawesi/templates.py`, `views/templates.py`, tabla `mawesi_task_templates`): prioridad,
   lista, responsables, checklist y subtareas. Las tareas se crean con `IssueCreateSerializer` de Plane + su

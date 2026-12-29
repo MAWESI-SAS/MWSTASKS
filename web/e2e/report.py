@@ -77,6 +77,15 @@ with sync_playwright() as p:
     pg.locator(f"[data-mawesi=summary-cell-{mes}]").first.click()
     expect(pg.locator("[data-mawesi=report-table] tbody tr")).to_have_count(en_mes, timeout=10000)
     checks["mes_abre_detalle"] = pg.locator("input[name=from]").input_value() == f"{mes}-01" and "vista=mes" not in pg.url
+
+    # Abrir una tarea y volver: los filtros siguen, en las dos pestañas
+    pg.locator("[data-mawesi=report-table] tbody a").first.click()
+    pg.wait_for_url("**/browse/**", timeout=15000)
+    pg.go_back()
+    expect(pg.locator("[data-mawesi=report-table] tbody tr")).to_have_count(en_mes, timeout=15000)
+    checks["vuelve_con_filtros"] = pg.locator("input[name=from]").input_value() == f"{mes}-01" and pg.locator("select[name=member]").input_value() != ""
+    pg.locator("[data-mawesi=report-tab-monthly]").click()
+    checks["mes_guarda_grupo"] = pg.locator("select[name=group_by]").input_value() == "member"
     b.close()
 print(checks)
 sys.exit(0 if all(checks.values()) else 1)

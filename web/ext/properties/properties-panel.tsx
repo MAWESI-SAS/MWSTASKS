@@ -109,7 +109,7 @@ export const PropertiesPanel = observer(function PropertiesPanel({ workspaceSlug
         {types.length > 0 && (
           <div data-mawesi-field="__type" data-type={current?.name ?? ""} data-source={issueType?.source ?? ""}>
             <FieldRow icon={Shapes} name={t("types.field_label")} description={current?.description}>
-              <GhostSelect value={issueType?.source === "issue" ? (issueType.type_id ?? "") : ""} disabled={disabled} onSave={changeType} testId="type">
+              <GhostSelect value={issueType?.source === "issue" ? (issueType.type_id ?? "") : ""} disabled={disabled} label={t("types.field_label")} onSave={changeType} testId="type">
                 <option value="">{auto}</option>
                 {types.map((ty) => (
                   <option key={ty.id} value={ty.id}>
