@@ -22,6 +22,16 @@ type Props = { workspaceSlug: string; projectId: string; issueId: string; disabl
 
 const asText = (m: number | null | undefined) => (m === null || m === undefined ? "" : formatMinutes(m));
 
+/** Cómo se entendió lo que se está escribiendo ("8" son 8 min, no 8 h). */
+const Preview = ({ draft, saved }: { draft: string; saved: string }) => {
+  const minutes = draft.trim() !== saved ? parseDuration(draft) : null;
+  return minutes === null ? null : (
+    <span className="block text-11 text-tertiary" data-mawesi="estimate-preview">
+      = {formatMinutes(minutes)}
+    </span>
+  );
+};
+
 export const EstimatePanel = observer(function EstimatePanel({ workspaceSlug, projectId, issueId, disabled }: Props) {
   const t = useT();
   const { issue } = useIssueDetail();
@@ -87,6 +97,7 @@ export const EstimatePanel = observer(function EstimatePanel({ workspaceSlug, pr
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
             className="w-full"
           />
+          <Preview draft={original} saved={asText(data.original_minutes)} />
         </label>
         <label className="space-y-0.5">
           <span className="flex items-center gap-1 text-11 text-tertiary">
@@ -114,6 +125,7 @@ export const EstimatePanel = observer(function EstimatePanel({ workspaceSlug, pr
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
             className="w-full"
           />
+          <Preview draft={remaining} saved={data.remaining_is_manual ? asText(data.remaining_minutes) : ""} />
         </label>
         <div className="space-y-0.5">
           <span className="block text-11 text-tertiary">{t("estimate.completed")}</span>

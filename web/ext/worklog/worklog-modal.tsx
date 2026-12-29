@@ -5,11 +5,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
 import { Button, Input, TOAST_TYPE, TextArea, setToast } from "../plane";
 import { MawesiModal } from "../ui/modal";
 import { MAX_MINUTES, formatMinutes, parseDuration, todayISO } from "./format";
 import { worklogService } from "./service";
-import type { TWorklog } from "./service";
+import type { TWorklog, TWorklogInput } from "./service";
 
 type Props = {
   isOpen: boolean;
@@ -19,9 +20,16 @@ type Props = {
   projectId: string;
   issueId: string;
   entry?: TWorklog;
+  /** Valores con los que abre un registro nuevo. */
+  draft?: { minutes: number; date: string; note: string };
+  notice?: string;
+  /** Guarda en lugar de crear o cambiar un registro (el cronómetro olvidado). */
+  save?: (data: TWorklogInput) => Promise<unknown>;
 };
 
-export function WorklogModal({ isOpen, onClose, onSaved, workspaceSlug, projectId, issueId, entry }: Props) {
+const asInput = (minutes: number) => formatMinutes(minutes).replace(" min", "m").replace(" h", "h");
+
+export function WorklogModal({ isOpen, onClose, onSaved, workspaceSlug, projectId, issueId, entry, draft, notice, save }: Props) {
   const t = useT();
   const [duration, setDuration] = useState("");
   const [date, setDate] = useState(todayISO());
@@ -31,11 +39,13 @@ export function WorklogModal({ isOpen, onClose, onSaved, workspaceSlug, projectI
 
   useEffect(() => {
     if (!isOpen) return;
-    setDuration(entry ? formatMinutes(entry.duration_minutes).replace(" min", "m").replace(" h", "h") : "");
-    setDate(entry?.date ?? todayISO());
-    setNote(entry?.description ?? "");
+    // Más de un día no entra en un registro: se deja vacío para escribir el tiempo real.
+    const start = entry?.duration_minutes ?? draft?.minutes ?? 0;
+    setDuration(start && start <= MAX_MINUTES ? asInput(start) : "");
+    setDate(entry?.date ?? draft?.date ?? todayISO());
+    setNote(entry?.description ?? draft?.note ?? "");
     setError(null);
-  }, [isOpen, entry]);
+  }, [isOpen, entry, draft]);
 
   const minutes = parseDuration(duration);
 
@@ -46,13 +56,14 @@ export function WorklogModal({ isOpen, onClose, onSaved, workspaceSlug, projectI
     setSaving(true);
     try {
       const data = { duration_minutes: minutes, date, description: note.trim() };
-      if (entry) await worklogService.update(workspaceSlug, projectId, issueId, entry.id, data);
+      if (save) await save(data);
+      else if (entry) await worklogService.update(workspaceSlug, projectId, issueId, entry.id, data);
       else await worklogService.create(workspaceSlug, projectId, issueId, data);
       await onSaved();
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("worklog.saved") });
       onClose();
-    } catch {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("worklog.error") });
+    } catch (err) {
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
     }
@@ -62,6 +73,7 @@ export function WorklogModal({ isOpen, onClose, onSaved, workspaceSlug, projectI
     <MawesiModal isOpen={isOpen} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 px-5 py-4" data-mawesi="worklog-modal">
         <h3 className="text-18 font-medium">{entry ? t("worklog.edit") : t("worklog.log")}</h3>
+        {notice && <p className="text-13 text-warning-primary" data-mawesi="worklog-notice">{notice}</p>}
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
             <span className="text-13 text-secondary">{t("worklog.duration")}</span>

@@ -15,6 +15,7 @@ import { capacityService } from "../../capacity/service";
 import type { TCapacityInput, TCapacityMember, TCapacityReport } from "../../capacity/service";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
+import { parseDecimal } from "../../lib/number";
 import { ButtonAvatars, EUserPermissions, Input, PageHead, TOAST_TYPE, setToast, useUser, useUserPermissions } from "../../plane";
 import { formatHours } from "../../worklog/format";
 
@@ -96,9 +97,11 @@ const CapacityPage = observer(function CapacityPage() {
   const commitHours = (m: TCapacityMember) => {
     const raw = hours[m.member_id];
     if (raw === undefined) return;
-    const v = Number(raw.replace(",", "."));
     setHours(({ [m.member_id]: _, ...rest }) => rest);
-    if (Number.isFinite(v) && v !== m.hours_per_day) void saveMember(m, { hours_per_day: v });
+    if (!raw.trim()) return; // vacío: se deja como estaba
+    const v = parseDecimal(raw);
+    if (v === null) return setToast({ type: TOAST_TYPE.ERROR, title: t("fields.err_number") });
+    if (v !== m.hours_per_day) void saveMember(m, { hours_per_day: v });
   };
 
   if (list && list.cycles.length === 0) {
@@ -187,10 +190,8 @@ const CapacityPage = observer(function CapacityPage() {
                         <td className="px-3 py-1">
                           <Input
                             name={`hours-${m.display_name}`}
-                            type="number"
-                            min={0}
-                            max={24}
-                            step={0.5}
+                            type="text"
+                            inputMode="decimal"
                             disabled={!editable}
                             value={hours[m.member_id] ?? String(m.hours_per_day)}
                             onChange={(e) => setHours((h) => ({ ...h, [m.member_id]: e.target.value }))}

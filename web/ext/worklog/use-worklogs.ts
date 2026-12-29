@@ -9,7 +9,7 @@ import { refreshIssueTotal } from "./totals";
 import type { TWorklog } from "./service";
 
 export const useWorklogs = (ws: string, projectId: string, issueId: string) => {
-  const { data, isLoading, mutate } = useSWR(
+  const { data, error, mutate } = useSWR(
     ws && projectId && issueId ? ["mawesi-worklogs", ws, projectId, issueId] : null,
     () => worklogService.list(ws, projectId, issueId),
     { revalidateOnFocus: false }
@@ -29,7 +29,7 @@ export const useWorklogs = (ws: string, projectId: string, issueId: string) => {
   };
   const entries: TWorklog[] = data ?? [];
   const total = entries.reduce((s, e) => s + e.duration_minutes, 0);
-  return { entries, total, isLoading, refresh };
+  return { entries, total, loaded: data !== undefined, failed: !!error && !data, refresh };
 };
 
 /** Permisos en pantalla. El servidor vuelve a validar todo. */

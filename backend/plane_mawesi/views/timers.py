@@ -31,15 +31,19 @@ def current(user, slug):
     return Timer.objects.filter(workspace__slug=slug, member=user).select_related("issue", "project").first()
 
 
-def stop(timer, user):
+def stop(timer, user, corrected=None):
     """Pasa el cronómetro a horas. Más de 24 h se parte en registros de 24 h (el máximo por registro).
+    `corrected`: tiempo, fecha y nota revisados a mano, que reemplazan a lo que contó el cronómetro.
     Devuelve [] si otro pedido ya lo paró (doble clic, dos pestañas): las horas se guardan una sola vez."""
     minutes = max(1, round((timezone.now() - timer.started_at).total_seconds() / 60))
     try:
         tz = ZoneInfo(user.user_timezone or "UTC")
     except (KeyError, ValueError):
         tz = ZoneInfo("UTC")
-    day = timer.started_at.astimezone(tz).date()
+    day, description = timer.started_at.astimezone(tz).date(), timer.description
+    if corrected:
+        minutes, day = corrected["duration_minutes"], corrected["date"]
+        description = corrected.get("description", description)
     created = []
     with transaction.atomic():
         # El que llega segundo espera acá y ya no lo encuentra.
@@ -49,7 +53,7 @@ def stop(timer, user):
             chunk = min(minutes, MAX_MINUTES_PER_ENTRY)
             worklog = Worklog.objects.create(
                 issue_id=timer.issue_id, project_id=timer.project_id, workspace_id=timer.workspace_id,
-                member=user, duration_minutes=chunk, date=day, description=timer.description, created_by=user,
+                member=user, duration_minutes=chunk, date=day, description=description, created_by=user,
             )
             services.record_activity(worklog=worklog, actor_id=user.id, verb="created")
             created.append(worklog)
@@ -72,13 +76,22 @@ class CurrentTimerEndpoint(PlaneSessionAPIView):
 
 
 class StopTimerEndpoint(PlaneSessionAPIView):
+    """POST → guarda lo que contó el cronómetro. Con `duration_minutes` y `date` guarda eso en su lugar (uno que quedó
+    olvidado)."""
+
     def post(self, request, slug):
         timer = current(request.user, slug)
         if timer is None:
             return Response({"error": "No hay un cronómetro andando."}, status=status.HTTP_404_NOT_FOUND)
-        if "description" in request.data:
+        corrected = None
+        if "duration_minutes" in request.data:
+            entry = WorklogSerializer(data={k: request.data[k] for k in ("duration_minutes", "date", "description") if k in request.data})
+            if not entry.is_valid():
+                return Response(entry.errors, status=status.HTTP_400_BAD_REQUEST)
+            corrected = entry.validated_data
+        elif "description" in request.data:
             timer.description = str(request.data.get("description") or "")[:2000]
-        worklogs = stop(timer, request.user)
+        worklogs = stop(timer, request.user, corrected)
         return Response({"worklogs": WorklogSerializer(worklogs, many=True).data}, status=status.HTTP_200_OK)
 
 

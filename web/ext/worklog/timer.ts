@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { API_BASE_URL, APIService } from "../plane";
+import type { TWorklog, TWorklogInput } from "./service";
 import { refreshIssueTotal } from "./totals";
 
 export type TTimer = {
@@ -30,13 +31,15 @@ class TimerService extends APIService {
     return r?.data?.timer ?? null;
   }
 
-  async start(ws: string, projectId: string, issueId: string): Promise<TTimer> {
+  /** `stopped`: las horas del cronómetro anterior, que el servidor guarda solo. */
+  async start(ws: string, projectId: string, issueId: string): Promise<{ timer: TTimer; stopped: TWorklog[] }> {
     const r = await this.post(`/api/mawesi/workspaces/${ws}/projects/${projectId}/issues/${issueId}/timer/start/`, {});
-    return r?.data?.timer;
+    return r?.data;
   }
 
-  async stop(ws: string): Promise<void> {
-    await this.post(`/api/mawesi/workspaces/${ws}/timer/stop/`, {});
+  /** `corrected`: el tiempo y la fecha revisados a mano, en lugar de lo que contó el cronómetro. */
+  async stop(ws: string, corrected?: TWorklogInput): Promise<void> {
+    await this.post(`/api/mawesi/workspaces/${ws}/timer/stop/`, corrected ?? {});
   }
 
   async discard(ws: string): Promise<void> {

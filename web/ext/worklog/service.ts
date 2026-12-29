@@ -25,12 +25,15 @@ export type TReportRow = {
   member_name: string;
   project_id: string;
   project_identifier: string;
-  issue_id: string;
+  /** Vacío cuando la tarea se borró y la purga ya la eliminó: el nombre y el número quedan. */
+  issue_id: string | null;
   issue_sequence: number;
   issue_name: string;
+  issue_deleted: boolean;
 };
 
-export type TReport = { total_minutes: number; count: number; rows: TReportRow[] };
+/** `truncated`: hay más registros que los que vienen en `rows`; `total_minutes` los cuenta a todos. */
+export type TReport = { total_minutes: number; count: number; truncated: boolean; rows: TReportRow[] };
 
 export type TSummaryBy = "project" | "member" | "module";
 
@@ -76,14 +79,12 @@ class WorklogService extends APIService {
   }
 }
 
-export const REPORT_LIMIT = 5000;
-
 class WorklogReportService extends APIService {
   constructor() {
     super(API_BASE_URL);
   }
 
-  async report(ws: string, params: { from?: string; to?: string; project_id?: string }): Promise<TReport> {
+  async report(ws: string, params: { from?: string; to?: string; project_id?: string; module_id?: string }): Promise<TReport> {
     // OJO: el 2º argumento de APIService.get de Plane es config de axios (se esparce), no los query params.
     const r = await this.get(`/api/mawesi/workspaces/${ws}/worklogs/report/`, { params });
     return r?.data;

@@ -17,6 +17,8 @@ import { ArrowDown, ArrowUp, Check, Download } from "../../ui/icons";
 import { withoutDependencyToast } from "../../dependencies/blocked-toast";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
+import { apiError } from "../../lib/api-error";
+import { createSaveQueue } from "../../lib/save-queue";
 import {
   Button, ButtonAvatars, DateSelect, EUserPermissions, Input, MemberSelect, PageHead, PrioritySelect, StateSelect, TOAST_TYPE,
   getDate, renderFormattedPayloadDate, setToast, useMember, useModule, useProject, useUserPermissions, useUserProfile,
@@ -31,6 +33,7 @@ import { currentLinks, issueService, moduleService, tableService } from "../../t
 import type { TPropValue, TTableProperty, TTableRow } from "../../table/service";
 import { useProjectTypes } from "../../types/use-types";
 import { MawesiConfirm } from "../../ui/confirm";
+import { LoadError } from "../../ui/load-error";
 import { cell, downloadCSV } from "../../worklog/csv";
 import { formatMinutes } from "../../worklog/format";
 
@@ -63,11 +66,12 @@ const ProjectTablePage = observer(function ProjectTablePage() {
   const canEdit = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [queue] = useState(createSaveQueue);
   const [toConfirm, setToConfirm] = useState<{ total: number; run: () => Promise<void> } | null>(null);
   // Otra lista u otro proyecto: la marca anterior ya no aplica.
   useEffect(() => setSelected(new Set()), [workspaceSlug, projectId, moduleId, closed]);
 
-  const { data, isLoading, mutate } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     workspaceSlug && projectId ? ["mawesi-table", workspaceSlug, projectId, moduleId, closed] : null,
     () => tableService.table(workspaceSlug, projectId, { ...(moduleId ? { module: moduleId } : {}), ...(closed ? { closed: "1" as const } : {}) }),
     { revalidateOnFocus: false }
@@ -114,25 +118,31 @@ const ProjectTablePage = observer(function ProjectTablePage() {
     return p?.type === "number" && typeof v === "number" ? v : p ? text(p, v ?? null).toLowerCase() : "";
   };
 
-  /** Cambia la fila en pantalla al instante y la guarda; si el servidor la rechaza, vuelve atrás. */
-  const edit = async (row: TTableRow, local: Partial<TTableRow>, save: () => Promise<Partial<TTableRow> | void>) => {
-    const swap = (patch: Partial<TTableRow>) => (d: typeof data) =>
-      d && { ...d, rows: d.rows.map((x) => (x.id === row.id ? { ...x, ...patch } : x)) };
-    await mutate(swap(local), { revalidate: false });
-    try {
-      const fromServer = await save();
-      if (fromServer) await mutate(swap(fromServer), { revalidate: false });
-    } catch {
-      await mutate(swap(row), { revalidate: false });
-      setToast({ type: TOAST_TYPE.ERROR, title: t("table.save_error") });
-    }
+  /**
+   * Cambia un dato de la fila en pantalla al instante y lo guarda; si el servidor lo rechaza, vuelve atrás solo ese dato
+   * (`put` lo pone en la fila que se ve en ese momento). Así no se pierde otro cambio hecho mientras tanto.
+   */
+  const edit = async <V,>(row: TTableRow, name: string, before: V, value: V, put: (r: TTableRow, v: V) => TTableRow, save: () => Promise<V>) => {
+    const show = (v: V) => mutate((d) => d && { ...d, rows: d.rows.map((x) => (x.id === row.id ? put(x, v) : x)) }, { revalidate: false });
+    void show(value);
+    const r = await queue(`${row.id}:${name}`, before, save);
+    if (r.latest) await show(r.ok ? r.value : (r.saved as V));
+    if (!r.ok) setToast({ type: TOAST_TYPE.ERROR, title: t("table.save_error"), message: apiError(r.error, "") || undefined });
   };
-  const patchIssue = (row: TTableRow, patch: TIssuePatch) =>
-    edit(row, patch, async () => void (await issueService.patchIssue(workspaceSlug, projectId, row.id, patch)));
+  const patchIssue = <K extends keyof TIssuePatch>(row: TTableRow, key: K, value: TTableRow[K]) =>
+    edit(row, key, row[key], value, (r, v) => ({ ...r, [key]: v }), async () => {
+      await issueService.patchIssue(workspaceSlug, projectId, row.id, { [key]: value });
+      return value;
+    });
   const patchValue = (row: TTableRow, propId: string, value: TValue) =>
-    edit(row, { values: { ...row.values, [propId]: value } }, async () => ({
-      values: { ...row.values, ...(await propertyService.setValues(workspaceSlug, projectId, row.id, { [propId]: value })) },
-    }));
+    edit(
+      row,
+      propId,
+      row.values[propId] ?? null,
+      value as TPropValue,
+      (r, v) => ({ ...r, values: { ...r.values, [propId]: v } }),
+      async () => ((await propertyService.setValues(workspaceSlug, projectId, row.id, { [propId]: value }))[propId] ?? null) as TPropValue
+    );
   const asProperty = (p: TTableProperty): TProperty => ({ ...p, description: "" });
 
   const q = query.trim().toLowerCase();
@@ -336,7 +346,11 @@ const ProjectTablePage = observer(function ProjectTablePage() {
         </div>
         {data?.truncated && <p className="text-13 text-warning-primary">{t("table.truncated")}</p>}
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-subtle">
-          {isLoading ? (
+          {error && !data ? (
+            <div className="p-4">
+              <LoadError onRetry={() => mutate()} />
+            </div>
+          ) : isLoading ? (
             <p className="p-4 text-13 text-tertiary">{t("table.loading")}</p>
           ) : rows.length === 0 ? (
             <p className="p-4 text-13 text-tertiary">{t("table.empty")}</p>
@@ -401,7 +415,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                           <StateSelect
                             value={r.state_id}
                             projectId={projectId}
-                            onChange={(state_id) => void patchIssue(r, { state_id })}
+                            onChange={(state_id) => void patchIssue(r, "state_id", state_id)}
                             variant="select-ghost-md"
                             className="max-w-40"
                           />
@@ -417,7 +431,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                       <td className="whitespace-nowrap px-3 py-1" data-mawesi="cell-priority">
                         <PrioritySelect
                           value={r.priority}
-                          onChange={(priority) => void patchIssue(r, { priority })}
+                          onChange={(priority) => void patchIssue(r, "priority", priority)}
                           variant="select-ghost-md"
                           disabled={!canEdit}
                         />
@@ -428,7 +442,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                             <MemberSelect
                               projectId={projectId}
                               value={r.assignee_ids}
-                              onChange={(assignee_ids) => void patchIssue(r, { assignee_ids })}
+                              onChange={(assignee_ids) => void patchIssue(r, "assignee_ids", assignee_ids)}
                               variant="select-ghost-md"
                               showLabel={false}
                               placeholder=""
@@ -443,7 +457,7 @@ const ProjectTablePage = observer(function ProjectTablePage() {
                         {canEdit ? (
                           <DateSelect
                             value={getDate(r.target_date) ?? null}
-                            onChange={(d) => void patchIssue(r, { target_date: d ? renderFormattedPayloadDate(d) ?? null : null })}
+                            onChange={(d) => void patchIssue(r, "target_date", d ? (renderFormattedPayloadDate(d) ?? null) : null)}
                             minDate={getDate(r.start_date)}
                             weekStartsOn={profile?.start_of_the_week}
                             variant="select-ghost-md"

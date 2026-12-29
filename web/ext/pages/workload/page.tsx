@@ -14,6 +14,7 @@ import useSWR from "swr";
 import { CalendarClock, ChevronLeft, ChevronRight, X } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
+import { parseDecimal } from "../../lib/number";
 import { ButtonAvatars, EUserWorkspaceRoles, Input, PageHead, TOAST_TYPE, setToast, useProject, useUserPermissions } from "../../plane";
 import { formatHours, todayISO } from "../../worklog/format";
 import { dayLabel, rangeOf, shift, type TRange } from "../../workload/dates";
@@ -94,9 +95,10 @@ const WorkloadPage = observer(function WorkloadPage() {
   const saveHours = async (r: TWorkloadRow) => {
     const raw = editing[rowKey(r)];
     setEditing(({ [rowKey(r)]: _, ...rest }) => rest);
-    if (raw === undefined || !r.member_id) return;
-    const v = Number(raw.replace(",", "."));
-    if (!Number.isFinite(v) || v === r.hours_per_day) return;
+    if (!raw?.trim() || !r.member_id) return; // vacío: se deja como estaba
+    const v = parseDecimal(raw);
+    if (v === null) return setToast({ type: TOAST_TYPE.ERROR, title: t("fields.err_number") });
+    if (v === r.hours_per_day) return;
     try {
       await workloadService.setCapacity(workspaceSlug, r.member_id, v);
       await mutate();
@@ -210,10 +212,8 @@ const WorkloadPage = observer(function WorkloadPage() {
                               {isAdmin ? (
                                 <Input
                                   name={`capacity-${r.display_name}`}
-                                  type="number"
-                                  min={0}
-                                  max={24}
-                                  step={0.5}
+                                  type="text"
+                                  inputMode="decimal"
                                   value={editing[id] ?? String(r.hours_per_day)}
                                   onChange={(e) => setEditing((h) => ({ ...h, [id]: e.target.value }))}
                                   onBlur={() => void saveHours(r)}

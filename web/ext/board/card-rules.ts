@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  *
  * Qué regla de color le toca a una tarjeta (card styling de Azure DevOps). Todas las condiciones de una regla deben
- * cumplirse; gana la primera regla que coincide. Las tareas terminadas o canceladas no se pintan.
+ * cumplirse, salvo las dos de fecha ("está vencida" y "vence en N días"), que juntas no se podrían cumplir nunca: con una
+ * alcanza. Gana la primera regla que coincide. Las tareas terminadas o canceladas no se pintan.
  */
 import type { TCardRule } from "./service";
 
@@ -31,13 +32,11 @@ export const matches = (rule: TCardRule, issue: TCardIssue, today = new Date()):
   if (c.label_ids?.length && !c.label_ids.some((id) => issue.label_ids?.includes(id))) return false;
   if (c.state_ids?.length && !c.state_ids.includes(issue.state_id ?? "")) return false;
   if (c.unassigned && (issue.assignee_ids?.length ?? 0) > 0) return false;
-  if (c.overdue && !(issue.target_date && daysUntil(issue.target_date, today) < 0)) return false;
-  if (c.due_in_days !== undefined && c.due_in_days !== null) {
-    if (!issue.target_date) return false;
-    const d = daysUntil(issue.target_date, today);
-    if (d < 0 || d > c.due_in_days) return false;
-  }
-  return true;
+  const soon = c.due_in_days ?? null;
+  if (!c.overdue && soon === null) return true;
+  if (!issue.target_date) return false;
+  const d = daysUntil(issue.target_date, today);
+  return d < 0 ? !!c.overdue : soon !== null && d <= soon;
 };
 
 export const ruleFor = (rules: TCardRule[], issue: TCardIssue, closed: boolean): TCardRule | null =>

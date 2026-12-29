@@ -17,6 +17,7 @@ import { TRIGGERS } from "../../automations/service";
 import { groupModules } from "../../folders/group";
 import { useT } from "../../i18n";
 import type { TKey } from "../../i18n";
+import { apiError } from "../../lib/api-error";
 import {
   BreadcrumbLink, Breadcrumbs, Button, EUserPermissions, IconButton, Input, MemberSelect, PageHead, SettingsContentWrapper,
   SettingsPageHeader, TOAST_TYPE, setToast, useMember, useModule, useUserPermissions,
@@ -24,6 +25,7 @@ import {
 import { PRIORITIES } from "../../sla/service";
 import type { TPriority } from "../../sla/service";
 import { MawesiConfirm } from "../../ui/confirm";
+import { LoadError } from "../../ui/load-error";
 
 type TActionKey = keyof TActions;
 const ACTION_KEYS: TActionKey[] = ["assignee_ids", "state_id", "priority", "label_ids", "due_in_days", "template_id"];
@@ -55,7 +57,7 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
   });
   const modules = moduleStore.getProjectModuleDetails(projectId) ?? [];
   const tree = groupModules(modules);
-  const { data, mutate, isLoading } = useSWR(
+  const { data, error: loadError, mutate, isLoading } = useSWR(
     workspaceSlug && projectId ? ["mawesi-automations", workspaceSlug, projectId] : null,
     () => automationsService.list(workspaceSlug, projectId),
     { revalidateOnFocus: false }
@@ -113,6 +115,8 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
     const body = { ...editing, name: editing.name.trim(), actions: actions as TActions };
     if (!body.name) return setError(t("auto.err_name"));
     if (Object.keys(actions).length === 0) return setError(t("auto.err_action"));
+    const missing = ACTION_KEYS.find((k) => on[k] && (Array.isArray(actions[k]) ? !(actions[k] as string[]).length : (actions[k] ?? "") === ""));
+    if (missing) return setError(t("auto.err_value").replace("{action}", actionLabel(missing)));
     setSaving(true);
     setError(null);
     try {
@@ -122,7 +126,7 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
       setEditing(null);
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("auto.saved") });
     } catch (err: unknown) {
-      setError((err as { error?: string })?.error ?? t("worklog.error"));
+      setError(apiError(err, t("worklog.error")));
     } finally {
       setSaving(false);
     }
@@ -132,8 +136,8 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
     try {
       await automationsService.update(workspaceSlug, projectId, r.id!, { enabled: !r.enabled });
       await mutate();
-    } catch {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("worklog.error") });
+    } catch (err) {
+      setToast({ type: TOAST_TYPE.ERROR, title: apiError(err, t("worklog.error")) });
     }
   };
 
@@ -175,11 +179,12 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
     </option>
   ));
 
+  const actionLabel = (k: TActionKey) => (k === "due_in_days" ? t("auto.do_due_label") : t(`auto.do.${k}` as TKey));
   const actionRow = (k: TActionKey, control: ReactNode) => (
     <div key={k} className="flex flex-wrap items-center gap-3" data-mawesi={`auto-action-${k}`}>
       <label className="flex w-48 items-center gap-1.5 text-13">
         <input type="checkbox" name={`on-${k}`} checked={!!on[k]} onChange={(e) => setOn({ ...on, [k]: e.target.checked })} />
-        {k === "due_in_days" ? t("auto.do_due_label") : t(`auto.do.${k}` as TKey)}
+        {actionLabel(k)}
       </label>
       {on[k] && <div className="min-w-48 flex-1">{control}</div>}
     </div>
@@ -194,16 +199,18 @@ const AutomationsSettingsPage = observer(function AutomationsSettingsPage() {
             <h3 className="font-heading text-18 font-semibold">{t("auto.title")}</h3>
             <p className="text-13 text-secondary">{isAdmin ? t("auto.help") : t("fields.only_admins")}</p>
           </div>
-          {isAdmin && !editing && (
+          {isAdmin && !editing && data && (
             <Button type="button" variant="primary" size="lg" prependIcon={<Plus />} onClick={() => open()} data-mawesi="auto-new">
               {t("auto.new")}
             </Button>
           )}
         </div>
 
+        {loadError && !data && <LoadError onRetry={() => mutate()} />}
+        {isLoading && <p className="text-13 text-tertiary">{t("report.loading")}</p>}
         {!editing && data && (
           <ul className="space-y-2">
-            {!isLoading && data.rules.length === 0 && <li className="text-13 text-tertiary">{t("auto.empty")}</li>}
+            {data.rules.length === 0 && <li className="text-13 text-tertiary">{t("auto.empty")}</li>}
             {data.rules.map((r) => (
               <li key={r.id} className={`flex items-center gap-3 rounded-md border border-subtle px-3 py-2 ${r.enabled ? "" : "opacity-60"}`} data-mawesi="auto-row">
                 <Zap className="size-4 flex-shrink-0 text-tertiary" />

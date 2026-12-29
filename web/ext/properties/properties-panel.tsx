@@ -4,21 +4,24 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
+import { mutate as globalMutate } from "swr";
 import { Calendar, CircleDot, Hash, Link2, ListChecks, Shapes, ToggleLeft, Type, UserRound } from "../ui/icons";
 import type { IconType } from "../ui/icons";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
+import { createSaveQueue } from "../lib/save-queue";
 import { TOAST_TYPE, Tooltip, setToast, useIssueDetail } from "../plane";
 import { typeService } from "../types/service";
 import { useIssueType, useProjectTypes } from "../types/use-types";
 import { useWorklogPermissions } from "../worklog/use-worklogs";
 import { GhostSelect, PropertyEditor } from "./property-editor";
 import { propertyService } from "./service";
-import type { TProperty, TPropertyType, TValue } from "./service";
+import type { TProperty, TPropertyType, TValue, TValues } from "./service";
 
 const ICONS: Record<TPropertyType, IconType> = {
   text: Type, url: Link2, number: Hash, date: Calendar, checkbox: ToggleLeft, select: CircleDot, multi_select: ListChecks, member: UserRound,
 };
-import { useIssueValues, useProjectProperties } from "./use-properties";
+import { issueValuesKey, useIssueValues, useProjectProperties } from "./use-properties";
 
 /** Como SidebarPropertyListItem de Plane, pero el nombre ocupa una sola línea: si no entra se corta con "…" y el
  * nombre completo (y la descripción, si hay) sale al pasar el mouse. Así todas las filas tienen la misma altura. */
@@ -62,21 +65,26 @@ export const PropertiesPanel = observer(function PropertiesPanel({ workspaceSlug
   const { properties } = useProjectProperties(workspaceSlug, projectId);
   const { types } = useProjectTypes(workspaceSlug, projectId);
   const { issueType, mutate: mutateType } = useIssueType(workspaceSlug, projectId, issueId);
-  const { values, mutate } = useIssueValues(workspaceSlug, projectId, issueId);
+  const { values } = useIssueValues(workspaceSlug, projectId, issueId);
   const { fetchActivities } = useIssueDetail();
+  const [queue] = useState(createSaveQueue);
 
   if (!canWrite || (properties.length === 0 && types.length === 0)) return null;
 
+  /** Se ve al instante y se guarda en orden; si el servidor lo rechaza, vuelve solo ese campo. */
   const save = async (propertyId: string, value: TValue) => {
-    try {
-      const next = await propertyService.setValues(workspaceSlug, projectId, issueId, { [propertyId]: value });
-      await mutate(next, { revalidate: false });
-      fetchActivities(workspaceSlug, projectId, issueId).catch(() => undefined);
-    } catch (e: unknown) {
-      const msg = (e as { errors?: Record<string, string> })?.errors?.[propertyId];
-      setToast({ type: TOAST_TYPE.ERROR, title: t("fields.value_error"), message: msg });
-      await mutate();
-    }
+    // La clave de esta tarea: si al llegar la respuesta el panel ya muestra otra, no se mezclan.
+    const key = issueValuesKey(workspaceSlug, projectId, issueId);
+    const show = (v: TValue) => globalMutate(key, (now?: TValues) => ({ ...now, [propertyId]: v }), { revalidate: false });
+    const before = values[propertyId] ?? null;
+    void show(value);
+    const r = await queue(`${issueId}:${propertyId}`, before, async () => {
+      const saved = await propertyService.setValues(workspaceSlug, projectId, issueId, { [propertyId]: value });
+      return saved[propertyId] ?? null;
+    });
+    if (r.latest) await show(r.ok ? r.value : (r.saved as TValue));
+    if (r.ok) fetchActivities(workspaceSlug, projectId, issueId).catch(() => undefined);
+    else setToast({ type: TOAST_TYPE.ERROR, title: t("fields.value_error"), message: apiError(r.error, "") || undefined });
   };
 
   const changeType = async (typeId: string) => {
@@ -84,7 +92,7 @@ export const PropertiesPanel = observer(function PropertiesPanel({ workspaceSlug
       await mutateType(await typeService.setOfIssue(workspaceSlug, projectId, issueId, typeId || null), { revalidate: false });
       fetchActivities(workspaceSlug, projectId, issueId).catch(() => undefined);
     } catch (e: unknown) {
-      setToast({ type: TOAST_TYPE.ERROR, title: (e as { error?: string })?.error ?? t("worklog.error") });
+      setToast({ type: TOAST_TYPE.ERROR, title: apiError(e, t("worklog.error")) });
     }
   };
 

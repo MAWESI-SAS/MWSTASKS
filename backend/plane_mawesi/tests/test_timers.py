@@ -91,3 +91,17 @@ class TestCronometro:
         assert len(stop(current(user, workspace.slug), user)) == 1
         assert stop(leido_antes, user) == []
         assert Worklog.objects.get().duration_minutes == 30
+
+    def test_uno_olvidado_se_guarda_con_el_tiempo_corregido(self, member_factory, workspace, project, issue):
+        user, client = member_factory("ana@example.com", MEMBER)
+        client.post(start_url(workspace, project, issue), {"description": "Soporte"}, format="json")
+        back_in_time(65 * 60)
+        stop = f"/api/mawesi/workspaces/{workspace.slug}/timer/stop/"
+        r = client.post(stop, {"duration_minutes": 65 * 60, "date": "2026-10-02"}, format="json")
+        assert r.status_code == 400 and "duration_minutes" in r.data
+        assert Timer.objects.count() == 1 and Worklog.objects.count() == 0  # rechazado: el cronómetro sigue
+        r = client.post(stop, {"duration_minutes": 90, "date": "2026-10-02"}, format="json")
+        assert r.status_code == 200, r.data
+        w = Worklog.objects.get()
+        assert (w.duration_minutes, w.date.isoformat(), w.description, w.member_id) == (90, "2026-10-02", "Soporte", user.id)
+        assert Timer.objects.count() == 0

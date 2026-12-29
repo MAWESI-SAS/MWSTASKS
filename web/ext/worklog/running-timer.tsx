@@ -8,9 +8,12 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Square, Timer, X } from "../ui/icons";
 import { useT } from "../i18n";
+import { apiError } from "../lib/api-error";
 import { TOAST_TYPE, setToast } from "../plane";
 import { MawesiConfirm } from "../ui/confirm";
+import { needsReview } from "./format";
 import { refreshAfterStop, timerService, useElapsed, useTimer } from "./timer";
+import { TimerReview } from "./timer-review";
 
 export const RunningTimer = () => {
   const t = useT();
@@ -19,6 +22,7 @@ export const RunningTimer = () => {
   const elapsed = useElapsed(timer?.started_at);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   if (!timer) return null;
 
   const run = async (action: "stop" | "discard") => {
@@ -27,8 +31,8 @@ export const RunningTimer = () => {
       await (action === "stop" ? timerService.stop(workspaceSlug) : timerService.discard(workspaceSlug));
       await refreshAfterStop(workspaceSlug, timer);
       if (action === "stop") setToast({ type: TOAST_TYPE.SUCCESS, title: t("timer.saved") });
-    } catch {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("timer.error") });
+    } catch (err) {
+      setToast({ type: TOAST_TYPE.ERROR, title: apiError(err, t("timer.error")) });
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -50,7 +54,7 @@ export const RunningTimer = () => {
         <span className="font-medium">{code}</span> {timer.issue_name}
       </Link>
       <span className="font-mono tabular-nums">{elapsed}</span>
-      <button type="button" disabled={busy} onClick={() => run("stop")} aria-label={t("timer.stop")} title={t("timer.stop")} className="rounded p-1 text-danger-primary hover:bg-layer-1 disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={() => (needsReview(timer.started_at) ? setReviewing(true) : void run("stop"))} aria-label={t("timer.stop")} title={t("timer.stop")} className="rounded p-1 text-danger-primary hover:bg-layer-1 disabled:opacity-50">
         <Square className="h-3.5 w-3.5 fill-current" />
       </button>
       <button type="button" disabled={busy} onClick={() => setConfirming(true)} aria-label={t("timer.discard")} title={t("timer.discard")} className="rounded p-1 text-tertiary hover:bg-layer-1 disabled:opacity-50" data-mawesi="timer-discard">
@@ -67,6 +71,7 @@ export const RunningTimer = () => {
         confirmingText={t("worklog.deleting")}
         cancelText={t("worklog.cancel")}
       />
+      <TimerReview workspaceSlug={workspaceSlug} timer={reviewing ? timer : null} onClose={() => setReviewing(false)} />
     </div>
   );
 };

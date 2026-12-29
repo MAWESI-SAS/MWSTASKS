@@ -80,7 +80,8 @@ CATALOG = {
     ("DELETE", W + "timer/"): op("Descartar mi cronómetro", "Lo para sin guardar horas.", "Cualquier usuario.",
                                  status=204),
     ("POST", W + "timer/stop/"): op("Parar mi cronómetro", "Lo para y guarda el tiempo como horas (más de 24 h se "
-                                    "parte en registros de 24 h).", "Cualquier usuario.",
+                                    "parte en registros de 24 h). Con `duration_minutes` y `date` guarda eso en su lugar.",
+                                    "Cualquier usuario.",
                                     body={"description": "Soporte"}, resp={"worklogs": [WORKLOG]}),
     ("POST", I + "timer/start/"): op("Arrancar el cronómetro", "Arranca el cronómetro en la tarea. Si había otro "
                                      "andando, lo para y lo guarda (como ClickUp).", MEMBERS,

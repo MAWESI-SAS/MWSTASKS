@@ -8,6 +8,7 @@ import { Pencil, Plus, Trash2 } from "../ui/icons";
 import { useT } from "../i18n";
 import { ButtonAvatars, TOAST_TYPE, setToast, useMember } from "../plane";
 import { MawesiConfirm } from "../ui/confirm";
+import { LoadError } from "../ui/load-error";
 import { formatMinutes } from "./format";
 import { worklogService } from "./service";
 import type { TWorklog } from "./service";
@@ -19,7 +20,7 @@ type Props = { workspaceSlug: string; projectId: string; issueId: string; disabl
 
 export const WorklogPanel = observer(function WorklogPanel({ workspaceSlug, projectId, issueId, disabled }: Props) {
   const t = useT();
-  const { entries, total, refresh } = useWorklogs(workspaceSlug, projectId, issueId);
+  const { entries, total, loaded, failed, refresh } = useWorklogs(workspaceSlug, projectId, issueId);
   const { canWrite, canEdit } = useWorklogPermissions(workspaceSlug, projectId);
   const { getUserDetails } = useMember();
   const [modal, setModal] = useState<{ open: boolean; entry?: TWorklog }>({ open: false });
@@ -48,10 +49,14 @@ export const WorklogPanel = observer(function WorklogPanel({ workspaceSlug, proj
       <div className="flex items-center justify-between gap-2">
         <h5 className="text-body-xs-medium">{t("worklog.title")}</h5>
         <span className="text-13 font-medium" data-mawesi="worklog-total">
-          {t("worklog.total")}: {formatMinutes(total)}
+          {t("worklog.total")}: {loaded ? formatMinutes(total) : "—"}
         </span>
       </div>
-      {entries.length === 0 ? (
+      {failed ? (
+        <LoadError onRetry={refresh} />
+      ) : !loaded ? (
+        <p className="text-13 text-tertiary">{t("report.loading")}</p>
+      ) : entries.length === 0 ? (
         <p className="text-13 text-tertiary">{t("worklog.empty")}</p>
       ) : (
         <ul className="max-h-48 space-y-1 overflow-y-auto">

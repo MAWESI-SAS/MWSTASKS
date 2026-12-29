@@ -9,12 +9,13 @@ import { useMemo, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams, useSearchParams } from "react-router";
 import useSWR from "swr";
-import { Download } from "../../ui/icons";
+import { Download, X } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { Button, Input, PageHead, useProject } from "../../plane";
 import { downloadCSV, reportToCSV } from "../../worklog/csv";
 import { formatMinutes, todayISO } from "../../worklog/format";
-import { REPORT_LIMIT, worklogReportService } from "../../worklog/service";
+import { worklogReportService } from "../../worklog/service";
+import { LoadError } from "../../ui/load-error";
 import { MonthlySummary, type TDrill } from "./monthly";
 
 const firstOfMonth = () => `${todayISO().slice(0, 8)}01`;
@@ -44,7 +45,8 @@ const WorklogReportPage = observer(function WorklogReportPage() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(todayISO());
   const [projectId, setProjectId] = useState("");
-  const [memberId, setMemberId] = useState("");
+  const [pickedMember, setMemberId] = useState("");
+  const [list, setList] = useState<TDrill["list"]>(null);
   const [params, setParams] = useSearchParams();
   const monthly = params.get("vista") === "mes";
   const setMonthly = (on: boolean) => setParams(on ? { vista: "mes" } : {}, { replace: true });
@@ -53,11 +55,13 @@ const WorklogReportPage = observer(function WorklogReportPage() {
     setTo(d.to);
     setProjectId(d.projectId);
     setMemberId(d.memberId);
+    setList(d.list);
     setMonthly(false);
   };
 
-  const { data, isLoading } = useSWR(workspaceSlug && !monthly ? ["mawesi-report", workspaceSlug, from, to, projectId] : null, () =>
-    worklogReportService.report(workspaceSlug, { from, to, ...(projectId ? { project_id: projectId } : {}) })
+  const { data, error, isLoading, mutate } = useSWR(
+    workspaceSlug && !monthly ? ["mawesi-report", workspaceSlug, from, to, projectId, list?.id] : null,
+    () => worklogReportService.report(workspaceSlug, { from, to, ...(projectId ? { project_id: projectId } : {}), ...(list ? { module_id: list.id } : {}) })
   );
 
   const allRows = data?.rows ?? [];
@@ -65,6 +69,8 @@ const WorklogReportPage = observer(function WorklogReportPage() {
     () => [...new Map(allRows.map((r) => [r.member_id, r.member_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
     [allRows]
   );
+  // La persona elegida no tiene horas con los otros filtros: el desplegable no la muestra, así que tampoco filtra.
+  const memberId = members.some(([id]) => id === pickedMember) ? pickedMember : "";
   const rows = memberId ? allRows.filter((r) => r.member_id === memberId) : allRows;
   const total = rows.reduce((s, r) => s + r.duration_minutes, 0);
   const sumBy = (key: (r: (typeof rows)[number]) => string) =>
@@ -106,7 +112,10 @@ const WorklogReportPage = observer(function WorklogReportPage() {
               </label>
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.project")}</span>
-                <select name="project" className={selectClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <select name="project" className={selectClass} value={projectId} onChange={(e) => {
+                    setProjectId(e.target.value);
+                    setList(null);
+                  }}>
                   <option value="">{t("report.all")}</option>
                   {joinedProjectIds.map((id) => (
                     <option key={id} value={id}>
@@ -126,6 +135,18 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                   ))}
                 </select>
               </label>
+              {list && (
+                <button
+                  type="button"
+                  onClick={() => setList(null)}
+                  title={t("report.clear_list")}
+                  className="flex h-9 max-w-72 items-center gap-1 rounded-md border border-subtle bg-layer-1 px-2 text-13"
+                  data-mawesi="report-list"
+                >
+                  <span className="truncate">{list.name}</span>
+                  <X className="size-3.5 shrink-0" />
+                </button>
+              )}
               <div className="ml-auto">
                 <Button type="button" variant="secondary" size="lg" prependIcon={<Download />} onClick={exportCSV} disabled={!rows.length} data-mawesi="report-export">
                   {t("report.export")}
@@ -139,9 +160,11 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                 {t("report.total")} · {rows.length} {t("report.entries")}
               </span>
             </div>
-            {data && data.count >= REPORT_LIMIT && <p className="text-13 text-warning-primary">{t("report.truncated")}</p>}
+            {data?.truncated && <p className="text-13 text-warning-primary">{t("report.truncated")}</p>}
 
-            {isLoading ? (
+            {error && !data ? (
+              <LoadError onRetry={() => mutate()} />
+            ) : isLoading ? (
               <p className="text-13 text-tertiary">{t("report.loading")}</p>
             ) : rows.length === 0 ? (
               <p className="text-13 text-tertiary">{t("report.empty")}</p>
@@ -167,9 +190,16 @@ const WorklogReportPage = observer(function WorklogReportPage() {
                         <tr key={r.id} className="border-t border-subtle">
                           <td className="px-3 py-2 whitespace-nowrap">{r.date}</td>
                           <td className="max-w-md px-3 py-2">
-                            <a href={`/${workspaceSlug}/browse/${r.project_identifier}-${r.issue_sequence}/`} className="hover:underline">
-                              <span className="text-secondary">{r.project_identifier}-{r.issue_sequence}</span> <span className="truncate">{r.issue_name}</span>
-                            </a>
+                            {r.issue_deleted ? (
+                              <span data-mawesi="report-deleted">
+                                <span className="text-secondary">{r.project_identifier}-{r.issue_sequence}</span> {r.issue_name}{" "}
+                                <span className="text-tertiary">({t("report.deleted")})</span>
+                              </span>
+                            ) : (
+                              <a href={`/${workspaceSlug}/browse/${r.project_identifier}-${r.issue_sequence}/`} className="hover:underline">
+                                <span className="text-secondary">{r.project_identifier}-{r.issue_sequence}</span> <span className="truncate">{r.issue_name}</span>
+                              </a>
+                            )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">{r.member_name}</td>
                           <td className="px-3 py-2 text-right whitespace-nowrap font-medium">{formatMinutes(r.duration_minutes)}</td>
