@@ -13,7 +13,7 @@ import useSWR from "swr";
 import { Download, X } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { useUrlFilters } from "../../lib/use-url-filters";
-import { Button, Input, PageHead, useModule, useProject } from "../../plane";
+import { Button, Input, PageHead, useProject } from "../../plane";
 import { downloadCSV, reportToCSV } from "../../worklog/csv";
 import { formatMinutes, todayISO } from "../../worklog/format";
 import { worklogReportService } from "../../worklog/service";
@@ -44,7 +44,6 @@ const WorklogReportPage = observer(function WorklogReportPage() {
   const t = useT();
   const { workspaceSlug = "" } = useParams();
   const { joinedProjectIds, getProjectById } = useProject();
-  const { getModuleById } = useModule();
   const [params, setFilters] = useUrlFilters();
   const from = params.get("from") ?? firstOfMonth();
   const to = params.get("to") ?? todayISO();
@@ -52,7 +51,8 @@ const WorklogReportPage = observer(function WorklogReportPage() {
   const pickedMember = params.get("member") ?? "";
   const listId = params.get("list") ?? "";
   const monthly = params.get("vista") === "mes";
-  const openDetail = (d: TDrill) => setFilters({ vista: null, from: d.from, to: d.to, project: d.projectId, member: d.memberId, list: d.listId });
+  const openDetail = (d: TDrill) =>
+    setFilters({ vista: null, from: d.from, to: d.to, project: d.projectId, member: d.memberId, list: d.list?.id, list_name: d.list?.name });
 
   const { data, error, isLoading, mutate } = useSWR(
     workspaceSlug && !monthly ? ["mawesi-report", workspaceSlug, from, to, projectId, listId] : null,
@@ -107,7 +107,7 @@ const WorklogReportPage = observer(function WorklogReportPage() {
               </label>
               <label className="space-y-1">
                 <span className="block text-13 text-secondary">{t("report.project")}</span>
-                <select name="project" className={selectClass} value={projectId} onChange={(e) => setFilters({ project: e.target.value, list: null })}>
+                <select name="project" className={selectClass} value={projectId} onChange={(e) => setFilters({ project: e.target.value, list: null, list_name: null })}>
                   <option value="">{t("report.all")}</option>
                   {joinedProjectIds.map((id) => (
                     <option key={id} value={id}>
@@ -130,12 +130,12 @@ const WorklogReportPage = observer(function WorklogReportPage() {
               {listId && (
                 <button
                   type="button"
-                  onClick={() => setFilters({ list: null })}
+                  onClick={() => setFilters({ list: null, list_name: null })}
                   title={t("report.clear_list")}
                   className="flex h-9 max-w-72 items-center gap-1 rounded-md border border-subtle bg-layer-1 px-2 text-13"
                   data-mawesi="report-list"
                 >
-                  <span className="truncate">{listId === "none" ? t("report.no_list") : (getModuleById(listId)?.name ?? "…")}</span>
+                  <span className="truncate">{params.get("list_name") ?? t("table.list")}</span>
                   <X className="size-3.5 shrink-0" />
                 </button>
               )}

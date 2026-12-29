@@ -17,8 +17,8 @@ import { formatHours, formatMinutes, monthEnd, monthOf, monthRange } from "../..
 import { LoadError } from "../../ui/load-error";
 import { type TSummaryBy, type TSummaryGroup, worklogReportService } from "../../worklog/service";
 
-/** `listId`: la lista de la fila; "none" son las tareas sin lista. */
-export type TDrill = { from: string; to: string; projectId: string; memberId: string; listId: string };
+/** `list`: la lista de la fila; `id` "none" son las tareas sin lista. */
+export type TDrill = { from: string; to: string; projectId: string; memberId: string; list: { id: string; name: string } | null };
 
 const GROUPS: TSummaryBy[] = ["project", "member", "module"];
 const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2 text-13 text-primary";
@@ -74,7 +74,7 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
       to,
       projectId: g?.project_id ?? projectId,
       memberId: g && by === "member" ? g.key : "",
-      listId: g && by === "module" ? (g.key.startsWith("none-") ? "none" : g.key) : "",
+      list: g && by === "module" ? { id: g.key.startsWith("none-") ? "none" : g.key, name: label(g) } : null,
     });
 
   const exportCSV = () => {
