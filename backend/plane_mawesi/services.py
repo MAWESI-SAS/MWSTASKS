@@ -85,15 +85,17 @@ SUMMARY_GROUPS = {
 }
 
 
+def with_first_module(rows):
+    """Agrega `module_key` y `module_name`: la primera lista de la tarea de cada hora (None si no tiene)."""
+    first = ModuleIssue.objects.filter(issue_id=OuterRef("issue_id"), deleted_at__isnull=True).order_by("created_at")
+    return rows.annotate(module_key=Subquery(first.values("module_id")[:1]), module_name=Subquery(first.values("module__name")[:1]))
+
+
 def monthly_summary(rows, by: str) -> dict:
     """Minutos por grupo y por mes ("AAAA-MM"), sumados en la base. Grupos de mayor a menor total."""
     key, label = SUMMARY_GROUPS[by]
     if by == "module":
-        first = ModuleIssue.objects.filter(issue_id=OuterRef("issue_id"), deleted_at__isnull=True).order_by("created_at")
-        rows = rows.annotate(
-            module_key=Subquery(first.values("module_id")[:1]),
-            module_name=Subquery(first.values("module__name")[:1]),
-        )
+        rows = with_first_module(rows)
     sums = (
         rows.annotate(month=TruncMonth("date"))
         .values(key, label, "project_id", "month")

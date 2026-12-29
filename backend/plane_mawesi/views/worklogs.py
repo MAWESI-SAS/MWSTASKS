@@ -1,8 +1,11 @@
 # Copyright (c) 2026-present MAWESI S.A.S.
 # SPDX-License-Identifier: AGPL-3.0-only
 """Endpoints de horas. La lógica vive en mixins; cada API (sesión web o API key) los combina con su base de Plane."""
+import uuid
+
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import BooleanField, Case, F, IntegerField, Q, Sum, Value, When
+from django.db.models.functions import Coalesce
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -19,6 +22,7 @@ from plane_mawesi.serializers import WorklogSerializer
 
 FORBIDDEN = fixed_error("No tienes permiso para esto.", status.HTTP_403_FORBIDDEN)
 WRITE_ROLES = (ROLE.ADMIN.value, ROLE.MEMBER.value)
+MAX_REPORT_ROWS = 5000
 
 
 class PingEndpoint(PlaneSessionAPIView):
@@ -118,7 +122,8 @@ class WorklogTotalsMixin:
 def _scoped_worklogs(request, slug):
     """Horas visibles para quien consulta (admin o miembro del proyecto), con los filtros comunes.
 
-    ?from=AAAA-MM-DD&to=AAAA-MM-DD[&project_id=][&member_id=]. ValueError si una fecha no se entiende.
+    ?from=AAAA-MM-DD&to=AAAA-MM-DD[&project_id=][&member_id=][&module_id=]. ValueError si algo no se entiende.
+    `module_id` usa la misma lista por tarea que el resumen por mes ("none" = sin lista), para que coincidan.
     """
     date_from = services.parse_date(request.GET.get("from"))
     date_to = services.parse_date(request.GET.get("to"))
@@ -134,36 +139,48 @@ def _scoped_worklogs(request, slug):
         rows = rows.filter(project_id=request.GET["project_id"])
     if request.GET.get("member_id"):
         rows = rows.filter(member_id=request.GET["member_id"])
+    module_id = request.GET.get("module_id")
+    if module_id:
+        rows = services.with_first_module(rows).filter(module_key=None if module_id == "none" else uuid.UUID(module_id))
     return rows
 
 
-BAD_DATES = fixed_error("Fechas en formato AAAA-MM-DD.", status.HTTP_400_BAD_REQUEST)
+BAD_FILTERS = fixed_error("Fechas en formato AAAA-MM-DD y lista por id.", status.HTTP_400_BAD_REQUEST)
 
 
 class WorklogReportMixin:
-    """GET workspace: ?from=AAAA-MM-DD&to=AAAA-MM-DD[&project_id=][&member_id=] → filas + totales.
+    """GET workspace: ?from=AAAA-MM-DD&to=AAAA-MM-DD[&project_id=][&member_id=][&module_id=<uuid>|none] → filas + totales.
 
-    Solo incluye proyectos donde quien consulta es admin o miembro.
+    Solo incluye proyectos donde quien consulta es admin o miembro. Las horas de una tarea borrada siguen, con
+    `issue_deleted`. Más de MAX_REPORT_ROWS filas: vienen las primeras y `truncated`; el total cuenta todas.
     """
 
     def get(self, request, slug):
         try:
             rows = _scoped_worklogs(request, slug)
         except ValueError:
-            return BAD_DATES()
+            return BAD_FILTERS()
         data = list(
             rows.select_related(None)
             .values("id", "date", "duration_minutes", "description", "member_id", "project_id", "issue_id")
             .annotate(
                 member_name=F("member__display_name"),
                 project_identifier=F("project__identifier"),
-                issue_sequence=F("issue__sequence_id"),
-                issue_name=F("issue__name"),
+                # Tarea que ya no está en la base: lo que guardó la purga (ver purge.py).
+                issue_sequence=Coalesce("issue__sequence_id", "task_sequence", output_field=IntegerField()),
+                issue_name=Coalesce("issue__name", "task_name"),
+                issue_deleted=Case(
+                    When(Q(issue__isnull=True) | Q(issue__deleted_at__isnull=False), then=Value(True)),
+                    default=Value(False), output_field=BooleanField(),
+                ),
             )
-            .order_by("date", "project_identifier", "issue_sequence")[:5000]
+            .order_by("date", "project_identifier", "issue_sequence")[:MAX_REPORT_ROWS + 1]
         )
+        truncated = len(data) > MAX_REPORT_ROWS
+        data = data[:MAX_REPORT_ROWS]
         total = rows.aggregate(total=Sum("duration_minutes"))["total"] or 0
-        return Response({"total_minutes": total, "count": len(data), "rows": data}, status=status.HTTP_200_OK)
+        return Response({"total_minutes": total, "count": len(data), "truncated": truncated, "rows": data},
+                        status=status.HTTP_200_OK)
 
 
 class WorklogSummaryMixin:
@@ -179,7 +196,7 @@ class WorklogSummaryMixin:
         try:
             rows = _scoped_worklogs(request, slug)
         except ValueError:
-            return BAD_DATES()
+            return BAD_FILTERS()
         return Response(services.monthly_summary(rows, by), status=status.HTTP_200_OK)
 
 

@@ -204,3 +204,35 @@ def test_api_key_registra(api_key_client, workspace, project, issue, today):
 def test_rutas_de_plane_siguen_vivas(api_client):
     assert api_client.get("/api/instances/").status_code in (200, 404)  # existe la ruta (404 si no hay instancia)
     assert api_client.get("/api/mawesi/ping/").data == {"mawesi": "ok"}
+
+
+@pytest.mark.django_db
+class TestReporteFiltros:
+    def _report(self, client, workspace, **params):
+        return client.get(f"/api/mawesi/workspaces/{workspace.slug}/worklogs/report/", params)
+
+    def test_por_lista_coincide_con_el_resumen_por_mes(self, session_client, workspace, project, issue, create_user, today):
+        from plane.db.models import Issue, Module, ModuleIssue
+
+        lista = Module.objects.create(name="Soporte", project=project, workspace=workspace)
+        otra = Module.objects.create(name="Otra", project=project, workspace=workspace)
+        suelta = Issue.objects.create(name="Sin lista", project=project, workspace=workspace)
+        # En dos listas: cuenta en la primera, igual que el resumen.
+        for m in (lista, otra):
+            ModuleIssue.objects.create(module=m, issue=issue, project=project, workspace=workspace)
+        for i, minutes in ((issue, 30), (suelta, 45)):
+            Worklog.objects.create(issue=i, project=project, workspace=workspace, member=create_user, duration_minutes=minutes, date=today)
+        cells = {g["key"]: g["total"] for g in session_client.get(
+            f"/api/mawesi/workspaces/{workspace.slug}/worklogs/summary/", {"by": "module"}).data["groups"]}
+        assert cells == {str(lista.id): 30, f"none-{project.id}": 45}
+        assert self._report(session_client, workspace, module_id=str(lista.id)).data["total_minutes"] == 30
+        assert self._report(session_client, workspace, module_id=str(otra.id)).data["total_minutes"] == 0
+        assert self._report(session_client, workspace, module_id="none").data["total_minutes"] == 45
+        assert self._report(session_client, workspace, module_id="x").status_code == 400
+
+    def test_avisa_si_se_corto(self, session_client, workspace, project, issue, create_user, today, monkeypatch):
+        monkeypatch.setattr("plane_mawesi.views.worklogs.MAX_REPORT_ROWS", 2)
+        for n in range(3):
+            Worklog.objects.create(issue=issue, project=project, workspace=workspace, member=create_user, duration_minutes=10, date=today)
+            data = self._report(session_client, workspace).data
+            assert (data["count"], data["truncated"], data["total_minutes"]) == (min(n + 1, 2), n == 2, 10 * (n + 1))

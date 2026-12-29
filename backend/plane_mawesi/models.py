@@ -15,9 +15,16 @@ class Worklog(ProjectBaseModel):
 
     `member` es a quién se le imputan las horas (por defecto, quien registra). `created_by` (de
     BaseModel) es quién hizo el registro: un admin puede cargar horas de otra persona.
+
+    Las horas no se borran con la tarea. DO_NOTHING: Plane no las toca al borrarla, y si algo quisiera eliminar la tarea
+    de la base sin soltarlas antes, la base no lo deja. La purga (purge.py) las suelta y guarda `task_name` y
+    `task_sequence`: `issue` queda vacío solo cuando la tarea ya no existe.
     """
 
-    issue = models.ForeignKey("db.Issue", on_delete=models.CASCADE, related_name="mawesi_worklogs")
+    issue = models.ForeignKey("db.Issue", on_delete=models.DO_NOTHING, null=True, related_name="mawesi_worklogs")
+    # db_default: la versión anterior, que no conoce el campo, puede seguir cargando horas (despliegue y vuelta atrás).
+    task_name = models.CharField(max_length=255, blank=True, default="", db_default="")
+    task_sequence = models.PositiveIntegerField(null=True, blank=True)
     member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mawesi_worklogs")
     duration_minutes = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(MAX_MINUTES_PER_ENTRY)]
