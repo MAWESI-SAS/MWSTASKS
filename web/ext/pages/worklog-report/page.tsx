@@ -147,9 +147,10 @@ const WorklogReportPage = observer(function WorklogReportPage() {
             </div>
 
             <div className="flex items-baseline gap-3">
-              <span className="font-heading text-20 font-bold" data-mawesi="report-total">{formatMinutes(total)}</span>
+              <span className="font-heading text-20 font-bold" data-mawesi="report-total">{data ? formatMinutes(total) : "…"}</span>
               <span className="text-13 text-secondary">
-                {t("report.total")} · {rows.length} {t("report.entries")}
+                {t("report.total")}
+                {data && ` · ${rows.length} ${t("report.entries")}`}
               </span>
             </div>
             {data?.truncated && <p className="text-13 text-warning-primary">{t("report.truncated")}</p>}

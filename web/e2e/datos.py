@@ -83,7 +83,8 @@ with sync_playwright() as p:
     gone = pg.locator("[data-mawesi=report-table] tr", has_text="Tarea que se borra")
     expect(gone).to_have_count(1, timeout=LENTO)
     checks["horas_de_la_borrada"] = gone.locator("[data-mawesi=report-deleted]").count() == 1 and gone.locator("a").count() == 0
-    checks["total_con_la_borrada"] = "2 h 15 min" in pg.locator("[data-mawesi=report-total]").inner_text()
+    expect(pg.locator("[data-mawesi=report-total]")).to_have_text("2 h 15 min", timeout=LENTO)  # antes llega el de todos
+    checks["total_con_la_borrada"] = True
     pg.screenshot(path=f"{OUT}/datos-reporte.png")
 
     # 3. Por mes → por lista: la celda abre solo las horas de esa lista

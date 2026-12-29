@@ -124,8 +124,8 @@ export const MonthlySummary = observer(function MonthlySummary({ workspaceSlug, 
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Kpi label={t("report.total")} value={formatMinutes(total)} testId="summary-total" />
-        <Kpi label={t("report.avg_month")} value={valid ? `${formatHours(Math.round(total / months.length))} h` : "—"} />
+        <Kpi label={t("report.total")} value={data ? formatMinutes(total) : "…"} testId="summary-total" />
+        <Kpi label={t("report.avg_month")} value={valid && data ? `${formatHours(Math.round(total / months.length))} h` : "—"} />
         <Kpi label={t("report.top_month")} value={top ? `${top} · ${formatHours(columnTotals[top])} h` : "—"} />
       </div>
 
