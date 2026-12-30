@@ -8,6 +8,7 @@
 export { Popover } from "@base-ui/react/popover";
 export { useTheme } from "next-themes";
 export { InboxOutline, LeftSidePaneOutline } from "@makeplane/propel/icons";
+export { PriorityIcon } from "@plane/blocks/icons";
 export { TopNavPowerK } from "@/components/navigation";
 export { useNavigationItems } from "@/components/navigation/use-navigation-items";
 export { HelpMenuRoot } from "@/components/workspace/sidebar/help-section/root";

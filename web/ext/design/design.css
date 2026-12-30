@@ -463,6 +463,338 @@
     }
   }
 
+  /* ---- Inicio: el mapa en la banda y, abajo, "Tus tareas" al lado de los bloques de Plane ---- */
+  .mw-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    column-gap: clamp(32px, 5vw, 88px);
+    height: 100%;
+    overflow: hidden auto;
+  }
+  .mw-home:not(:has(> .mw-mine)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mw-hero {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 6px var(--mw-gap) 24px;
+    --mw-hole: #2b3270;
+    background-image: var(--mawesi-shell);
+    background-attachment: fixed;
+    overflow: hidden;
+  }
+  &[data-theme*="dark"] .mw-hero {
+    --mw-hole: #1b1c3f;
+  }
+  .mw-hero-wait {
+    min-height: 150px;
+  }
+  .mw-hero > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+  }
+  .mw-hero h1 {
+    font-family: var(--font-heading);
+    font-size: clamp(30px, 3.5vw, 50px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  .mw-hero p {
+    margin-top: 10px;
+    color: rgb(255 255 255 / 84%);
+    font-size: 16px;
+  }
+  .mw-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 38px;
+    padding-inline: 17px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 16%);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .mw-pill:hover {
+    background: rgb(255 255 255 / 26%);
+  }
+  .mw-hero h2 {
+    margin-block: 22px 16px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .mw-hero h2 small {
+    margin-left: 10px;
+    color: rgb(255 255 255 / 82%);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .mw-map-wait {
+    height: 420px;
+  }
+  .mw-map {
+    position: relative;
+  }
+  .mw-map > svg {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
+  .mw-map-me {
+    position: absolute;
+    right: calc(var(--mw-gap) * -1);
+    left: calc(var(--mw-gap) * -1);
+    background: rgb(255 255 255 / 10%);
+  }
+  .mw-map-days path {
+    stroke: rgb(255 255 255 / 14%);
+  }
+  .mw-map-days text {
+    fill: rgb(255 255 255 / 80%);
+    font-size: 13px;
+    text-anchor: middle;
+  }
+  .mw-map-days text[data-today] {
+    fill: #ffffff;
+    font-weight: 600;
+  }
+  .mw-map-lines path {
+    fill: none;
+    stroke: var(--mw-person);
+    stroke-width: 3.5;
+  }
+  .mw-map-lines [data-mine] path {
+    stroke-width: 6;
+  }
+  .mw-map-lines path[data-ai] {
+    stroke: var(--mw-ai);
+  }
+  .mw-map-lines path[data-rest] {
+    stroke-width: 2;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+    opacity: 0.55;
+  }
+  .mw-map-lines .mw-map-hit {
+    stroke: transparent;
+    stroke-width: 18;
+    cursor: pointer;
+  }
+  .mw-map-end circle {
+    fill: var(--mw-hole);
+    stroke: var(--mw-person);
+    stroke-width: 3.5;
+  }
+  .mw-map-end circle[data-ai] {
+    stroke: var(--mw-ai);
+  }
+  .mw-map-end[data-group="completed"] circle {
+    fill: #8fe0b4;
+    stroke: #8fe0b4;
+  }
+  .mw-map-end[data-group="cancelled"] circle {
+    fill: #cfd0e4;
+    stroke: #cfd0e4;
+  }
+  .mw-map-end path {
+    fill: none;
+    stroke: #1f2d5a;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mw-map-end {
+    pointer-events: none;
+  }
+  .mw-map-who {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 146px;
+    color: rgb(255 255 255 / 88%);
+    font-size: 14px;
+    transform: translateY(-50%);
+  }
+  .mw-map-who > span:last-child:not(.mw-face) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mw-map-who .mw-face {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .mw-map-who .mw-face:not([data-ai]) {
+    background: #ffffff;
+    color: #1f2d5a;
+  }
+  .mw-map-who[data-me] {
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .mw-map li {
+    position: absolute;
+    transform: translateY(-50%);
+  }
+  .mw-map li a {
+    display: block;
+    overflow: hidden;
+    padding: 2px 4px;
+    border-radius: 6px;
+    color: rgb(255 255 255 / 84%);
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mw-map li a[data-mine] {
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .mw-map li a[data-closed] {
+    color: rgb(255 255 255 / 72%);
+    font-weight: 400;
+  }
+  .mw-map li a:is(:hover, [data-on]) {
+    color: #ffffff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .mw-map :is(.mw-map-lines > g, .mw-map-end, li a) {
+    transition: opacity 0.15s;
+  }
+  .mw-map[data-hot] :is(.mw-map-lines > g, .mw-map-end, li a):not([data-on]) {
+    opacity: 0.28;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mw-map[data-first] .mw-map-lines {
+      clip-path: inset(-20px 0);
+      transition: clip-path 1.1s cubic-bezier(0.3, 0, 0.2, 1);
+      @starting-style {
+        clip-path: inset(-20px 100% -20px 0);
+      }
+    }
+  }
+
+  .mw-mine {
+    padding: 34px 0 48px var(--mw-gap);
+  }
+  .mw-mine > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+  }
+  .mw-mine h2 {
+    color: var(--txt-primary);
+    font-family: var(--font-heading);
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .mw-mine h2 small {
+    display: inline;
+    margin-left: 8px;
+    color: var(--txt-secondary);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .mw-mine > header a {
+    color: var(--txt-accent-primary);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .mw-mine > header a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .mw-mine > p {
+    color: var(--txt-secondary);
+    font-size: 15px;
+  }
+  .mw-mine li a {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 13px 10px 13px 8px;
+    margin-inline: -8px 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .mw-mine li a:hover {
+    background: var(--bg-layer-1);
+  }
+  .mw-mine li svg {
+    margin-top: 3px;
+  }
+  .mw-mine b {
+    display: block;
+    color: var(--txt-primary);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .mw-mine small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    margin-top: 3px;
+    color: var(--txt-secondary);
+    font-size: 13px;
+  }
+  .mw-mine [data-late] {
+    color: var(--txt-danger-primary);
+  }
+  .mw-mine em {
+    color: var(--txt-secondary);
+    font-size: 13px;
+    font-style: normal;
+    line-height: 22px;
+  }
+
+  /* El Inicio de Plane: sin su saludo (ya está arriba) ni su propio desplazamiento */
+  .mw-home-plane > div:last-child {
+    height: auto;
+    margin: 0;
+    padding: 24px var(--mw-gap) 48px 0;
+    overflow: visible;
+  }
+  .mw-home:not(:has(> .mw-mine)) > .mw-home-plane > div:last-child {
+    padding-left: var(--mw-gap);
+  }
+  .mw-home-plane > div:last-child > div {
+    max-width: none;
+  }
+  .mw-home:has(> .mw-hero:not(.mw-hero-wait)) .mw-home-plane div:has(> h2 + h5) {
+    display: none;
+  }
+
+  .mw-home-plane > div:last-child .text-body-sm-semibold.text-tertiary {
+    color: var(--txt-primary);
+    font-family: var(--font-heading);
+    font-size: 18px;
+    font-weight: 700;
+  }
+  /* Un bloque vacío dice qué va ahí y nada más: con el dibujo ocupaba más que los que tienen algo */
+  .mw-home-plane .border-subtle-1.py-10 {
+    padding: 14px 16px;
+    border-style: dashed;
+  }
+  .mw-home-plane .border-subtle-1.py-10 svg {
+    display: none;
+  }
+
   /* ---- Diálogos (fuera de la banda: colores normales de Plane) ---- */
   .mw-legs {
     display: grid;
@@ -630,6 +962,22 @@
     .mw-band:has(> .mw-timer) .mw-search {
       flex: 1 1 36px;
       max-width: 300px;
+    }
+  }
+  /* Inicio en una columna: tareas y después lo de Plane */
+  @media (max-width: 900px) {
+    .mw-home {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mw-mine {
+      padding: 26px var(--mw-gap) 0;
+    }
+    .mw-home-plane > div:last-child {
+      padding-left: var(--mw-gap);
+    }
+    .mw-hero h2 small {
+      display: block;
+      margin: 3px 0 0;
     }
   }
   /* Celular: del espacio de trabajo queda el logo, y de "Código fuente", el símbolo */

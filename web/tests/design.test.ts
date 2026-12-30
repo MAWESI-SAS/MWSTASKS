@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { lay, levelOf, order, points, stays } from "../ext/design/home-lines.ts";
 import { KEY, SIDEBAR, SIDEBAR_BEFORE, opposite, settle } from "../ext/design/mode.ts";
 import { fold, spread, strokes } from "../ext/design/trip-path.ts";
 
@@ -85,5 +86,36 @@ test("el tema contrario conserva el contraste", () => {
   for (const [a, b] of [["light", "dark"], ["light-contrast", "dark-contrast"]]) {
     assert.equal(opposite(a), b);
     assert.equal(opposite(b), a);
+  }
+});
+
+test("Inicio: una estadía por cada vez que la tarea cambia de fila", () => {
+  const run = (path: (string | null)[]) => stays(path, 0).map((s) => `${s.who}${s.from}-${s.to}${s.rest ? "*" : ""}`);
+  assert.deepEqual(run([null, "ana", "ana", "bot", "ana"]), ["ana1-2", "bot3-3", "ana4-4"]);
+  assert.deepEqual(run(["ana", "bot", null, null]), ["ana0-0", "bot1-1", "bot2-3*"]); // cerrada: sigue punteada hasta su nombre
+  assert.deepEqual(run([null, null]), []);
+});
+
+test("Inicio: quien mira queda entre las personas y los empleados AI", () => {
+  assert.deepEqual(order(["bot", "yo", "ana", "bot", "beto"], "yo", (id) => id === "bot"), ["ana", "beto", "yo", "bot"]);
+});
+
+test("Inicio: dos tareas no comparten renglón el mismo día y cada línea es continua", () => {
+  const paths = [["ana", "ana", "bot"], ["ana", "bot", "bot"], ["bot", "ana", null], ["ana", "ana", "ana"]];
+  const all = paths.map(stays);
+  const rows = lay(all, ["ana", "bot"], 3, 20, 10);
+  for (const who of ["ana", "bot"])
+    for (let day = 0; day < 3; day++) {
+      const here = all.flat().filter((s) => s.who === who && s.from <= day && s.to >= day);
+      assert.equal(new Set(here.map((s) => s.slot)).size, here.length, `${who} día ${day}`);
+    }
+  assert.equal(all[2][1].slot, all[2][2].slot); // el tramo punteado sigue en el mismo renglón
+  assert.ok(rows[1].top >= rows[0].top + rows[0].height);
+  const byWho = new Map(rows.map((r) => [r.who, r]));
+  for (const line of all) {
+    const at = points(line, byWho, 20, 100, 50);
+    assert.ok(at.every((p, i) => p.to > p.from && (i === 0 || p.from === at[i - 1].to)));
+    assert.equal(at[at.length - 1].to, 250);
+    line.forEach((s, i) => assert.equal(at[i].level, levelOf(s, byWho.get(s.who)!, 20)));
   }
 });

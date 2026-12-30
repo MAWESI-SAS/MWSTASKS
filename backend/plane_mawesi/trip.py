@@ -7,6 +7,7 @@ crea la tarea, la recibe, le cambia el estado o le registra horas, y termina cua
 cuenta: opinar no es tener la tarea.
 """
 import datetime as dt
+from collections import defaultdict
 from typing import Iterable, NamedTuple, Optional
 
 from plane_mawesi.sla import Calendar
@@ -19,6 +20,14 @@ class Event(NamedTuple):
     at: dt.datetime
     user_id: str
     state: Optional[str] = None  # el estado al que pasó la tarea, si el evento es un cambio de estado
+
+
+def by_issue(rows: Iterable[tuple]) -> dict:
+    """{issue_id: [resto de la fila]}, en el orden en que llegan."""
+    out = defaultdict(list)
+    for issue_id, *rest in rows:
+        out[issue_id].append(rest)
+    return out
 
 
 def trip(events: Iterable[Event], *, first_state: str, end: dt.datetime, cal: Calendar) -> list:

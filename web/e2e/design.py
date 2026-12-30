@@ -1,5 +1,5 @@
 """E2E del diseño nuevo: se prende y se apaga por dirección y por botón, no deja rastro al volver, y si falla vuelve solo al
-de siempre. Banda, menú lateral, secciones del proyecto, y en la tarea: título y datos en la banda, recorrido y "Pasar a…".
+de siempre. Banda, tema, Inicio, menú lateral, secciones del proyecto, y en la tarea: título y datos en la banda, recorrido y "Pasar a…".
 
 Uso: RUN=<run> CHROME=<ruta-opcional> python3 web/e2e/design.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA).
@@ -75,13 +75,47 @@ with sync_playwright() as p:
     clean = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
     cp = clean.new_page()
     asked = []
-    cp.on("request", lambda r: asked.append(r.url) if re.search(r"top-band|task-band|project-tabs|/trip/", r.url) else None)
-    go(cp, BOARD)
+    cp.on("request", lambda r: asked.append(r.url) if re.search(r"top-band|task-band|project-tabs|/trip/|home-view|/home/$", r.url) else None)
+    go(cp, BOARD); go(cp, HOME)
     ok("sin pedirlo, el diseño de siempre", lambda: expect(cp.locator("[data-mawesi=topbar]")).to_be_visible())
     ok("sin pedirlo, ni marca ni piezas nuevas", lambda: not cp.evaluate(MARKED) and cp.locator("[data-mawesi^=design-]").count() == 0)
     ok("sin pedirlo, no descarga las piezas nuevas", lambda: asked == [])
     before = cp.evaluate(STORED)
     clean.close()
+
+    # ---- Inicio y tema
+    first = call("POST", f"{A}/issues/", {"name": TITLE + " inicio", "priority": "urgent", "assignee_ids": [me]})["data"]
+    go(pg, HOME)
+    lines, mine = pg.locator("[data-mawesi=design-home-map]"), pg.locator("[data-mawesi=design-home-tasks]")
+    ok("el Inicio saluda y muestra el mapa", lambda: expect(pg.locator("[data-mawesi=design-home] h1")).to_be_visible() or expect(lines.locator("li").first).to_be_visible())
+    ok("con la fila de quien mira", lambda: expect(lines.locator("[data-me]")).to_have_text(re.compile("Tú")))
+    ok("un nombre por línea, sin superponerse", lambda: lines.evaluate("""(el) => {
+      const y = [...el.querySelectorAll('li')].map((e) => e.getBoundingClientRect().top).sort((a, b) => a - b);
+      return y.length === el.querySelectorAll('.mw-map-lines > g').length && y.every((v, i) => !i || v - y[i - 1] > 18); }"""))
+    ok("lo asignado está en Tus tareas", lambda: expect(mine.get_by_role("link", name=re.compile(re.escape(TITLE + " inicio")))).to_be_visible())
+    ok("siguen los bloques de Plane, sin su saludo", lambda: expect(pg.locator(".mw-home-plane").get_by_text("Recientes", exact=True)).to_be_visible() or expect(pg.locator(".mw-home-plane h2 + h5")).to_be_hidden())
+    pg.screenshot(path=f"{OUT}/diseno-inicio.png")
+    theme, look = pg.locator("[data-mawesi=design-theme]"), lambda: pg.evaluate("() => document.documentElement.dataset.theme")
+    saved = lambda: call("GET", "/api/users/me/profile/")["data"]["theme"]
+    theme_before = saved()
+    pg.evaluate("() => { window.__misma = true; }")
+    theme.click()
+    ok("el botón pasa a oscuro", lambda: soon(lambda: look() == "dark"))
+    ok("sin recargar la página", lambda: pg.evaluate("() => window.__misma === true"))
+    ok("y queda en el perfil", lambda: soon(lambda: saved().get("theme") == "dark"))
+    pg.screenshot(path=f"{OUT}/diseno-inicio-oscuro.png")
+    pg.route(re.compile("/users/me/profile/"), lambda r: r.fulfill(status=500, body="{}") if r.request.method == "PATCH" else r.continue_())
+    theme.click()
+    ok("si no se puede guardar, lo dice y vuelve al que estaba", lambda: expect(pg.get_by_text("No se guardó el tema").first).to_be_visible() or soon(lambda: look() == "dark"))
+    pg.unroute(re.compile("/users/me/profile/"))
+    theme.click()
+    ok("y vuelve a claro", lambda: soon(lambda: look() == "light" and saved().get("theme") == "light"))
+    call("PATCH", "/api/users/me/profile/", {"theme": theme_before})  # las demás pruebas eligen el tema por el navegador
+    line = lines.get_by_role("link").first
+    target = line.get_attribute("href")
+    line.click()
+    ok("un nombre del mapa abre su tarea", lambda: expect(pg).to_have_url(re.compile(re.escape(target))))
+    call("DELETE", f"{A}/issues/{first['id']}/")
 
     # ---- Banda y menú lateral
     go(pg, HOME)
@@ -176,6 +210,7 @@ with sync_playwright() as p:
     ok("y se descarta desde ahí", lambda: expect(timer).to_have_count(0))
 
     # ---- Vista rápida: igual que siempre, con su propio título
+    call("PATCH", f"{I}/", {"sort_order": -1})  # primera de la columna: Plane solo dibuja las tarjetas que están a la vista
     go(pg, BOARD)
     pg.get_by_text(TITLE + " editado", exact=True).last.click()
     ok("la vista rápida conserva su título", lambda: expect(pg.locator("textarea").filter(has_text=TITLE)).to_be_visible())
@@ -187,6 +222,21 @@ with sync_playwright() as p:
     ok("celular: nada se sale de la pantalla", lambda: ph.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
     ok("celular: el menú de la persona se ve entero", lambda: ph.evaluate("() => { const r = document.querySelector('.mw-tools > :last-child').getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }"))
     ph.screenshot(path=f"{OUT}/diseno-celular.png")
+    # Con el cronómetro la banda tiene un control más: el botón para volver tiene que seguir a la vista en todo ancho.
+    call("POST", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/timer/start/", {})
+    go(pg, HOME)
+    expect(timer).to_be_visible()
+    cut = []
+    for width in (320, 360, 384, 390, 640, 768, 1001, 1100, 1181, 1241, 1366, 1440):
+        pg.set_viewport_size({"width": width, "height": 844})
+        pg.wait_for_timeout(150)
+        cut += pg.evaluate("""() => [...document.querySelectorAll('[data-mawesi=design-band] :is(a, button)')].map((e) => [innerWidth, e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()])
+          .filter(([, , r]) => r.width && (r.right > innerWidth + 0.5 || r.left < -0.5)).map(([w, name]) => `${w}: ${name}`)""")
+    ok(f"con el cronómetro, ningún control sale de la banda {cut or ''}", lambda: not cut)
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    timer.locator("[data-mawesi=timer-discard]").click()
+    pg.get_by_role("dialog").get_by_role("button", name="Descartar", exact=True).click()
+    expect(timer).to_have_count(0)
     phone.close()
 
     # ---- Volver: por el botón, por la dirección, y solo si algo falla
@@ -211,6 +261,9 @@ with sync_playwright() as p:
     go(tp, URL + "?diseno=nuevo")
     ok("si falla el recorrido, la tarea sigue completa", lambda: expect(tp.locator("[data-mawesi=design-task] textarea")).to_have_value(TITLE + " editado"))
     ok("y se puede pasar igual", lambda: expect(tp.locator("[data-mawesi=design-pass]")).to_be_visible())
+    tp.route(re.compile(r"/home/$"), lambda r: r.fulfill(status=500, body="{}"))
+    go(tp, HOME)
+    ok("si falla el mapa, quedan el saludo y los bloques de Plane", lambda: expect(tp.locator("[data-mawesi=design-home] h1")).to_be_visible() or expect(tp.get_by_text("Recientes", exact=True)).to_be_visible())
     part.close()
 
     call("DELETE", f"{I}/")

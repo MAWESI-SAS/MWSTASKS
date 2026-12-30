@@ -6,7 +6,7 @@
  * ancho de cada tramo sale del tiempo hábil que la tuvo. Es "quién la movió", no "quién la tiene": muchas tareas no
  * tienen responsable. Tocar un tramo abre la lista completa, con fechas.
  */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
@@ -16,21 +16,9 @@ import { fold, spread, strokes } from "./trip-path";
 import type { TPoint } from "./trip-path";
 import type { TLeg, TTrip } from "./trip-service";
 import { legTime } from "./trip-time";
+import { useWidth } from "./use-width";
 
 const WIDE = 760;
-const useWidth = () => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const watch = new ResizeObserver(() => setWidth(el.clientWidth));
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, width] as const;
-};
 
 const End = ({ x, y, group }: { x: number; y: number; group: string }) => (
   <g className="mw-end" data-group={group}>
