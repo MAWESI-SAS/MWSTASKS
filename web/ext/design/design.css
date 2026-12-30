@@ -245,6 +245,9 @@
   }
 
   /* ---- Banda de la tarea ---- */
+  .mw-task-box {
+    display: contents;
+  }
   .mw-task {
     display: flex;
     flex: 0 0 100%;
@@ -423,39 +426,40 @@
     color: #1f2d5a;
   }
 
-  /* Debajo de la banda, la tarea se desplaza entera: una sola barra en vez de tres */
+  /* Debajo de la banda, la tarea se desplaza entera: una sola barra en vez de tres. La marca la pone design/plane-hooks.tsx.
+     Sin `:has()` en este contenedor: con 46 comentarios bloqueaba el navegador más de 10 s. */
   @media (min-width: 768px) {
-    [data-mawesi="task-layout"]:has(> .mw-task) {
+    [data-mw-task] {
       flex-wrap: wrap;
       align-content: flex-start;
       overflow: hidden auto;
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) > :not(.mw-task) {
+    [data-mw-task] > :not(.mw-task-box) {
       height: auto;
       min-height: 0;
       overflow: visible;
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(2) {
+    [data-mw-task] > :nth-child(2) {
       padding-inline: var(--mw-gap) 40px;
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(3) {
+    [data-mw-task] > :nth-child(3) {
       border-left: 0;
       margin-right: calc(var(--mw-gap) - 24px);
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) [data-mawesi="sidebar-panel"] {
+    [data-mw-task] [data-mawesi="sidebar-panel"] {
       height: auto;
       overflow: visible;
     }
   }
   @media (max-width: 767.98px) {
-    [data-mawesi="task-layout"]:has(> .mw-task) {
+    [data-mw-task] {
       flex-direction: column;
       overflow: hidden auto;
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) > .mw-task {
+    [data-mw-task] .mw-task {
       flex: none;
     }
-    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(2) {
+    [data-mw-task] > :nth-child(2) {
       flex: none;
       height: auto;
       padding-inline: var(--mw-gap);
@@ -473,8 +477,12 @@
     height: 100%;
     overflow: hidden auto;
   }
-  .mw-home:not(:has(> .mw-mine)) {
-    grid-template-columns: minmax(0, 1fr);
+  /* Sin "Tus tareas" (si falló o todavía no llegó), los bloques de Plane van a todo el ancho */
+  .mw-home-plane {
+    grid-column: 1 / -1;
+  }
+  .mw-mine ~ .mw-home-plane {
+    grid-column: auto;
   }
   .mw-hero {
     display: block;
@@ -767,16 +775,16 @@
   .mw-home-plane > div:last-child {
     height: auto;
     margin: 0;
-    padding: 24px var(--mw-gap) 48px 0;
+    padding: 24px var(--mw-gap) 48px;
     overflow: visible;
   }
-  .mw-home:not(:has(> .mw-mine)) > .mw-home-plane > div:last-child {
-    padding-left: var(--mw-gap);
+  .mw-mine ~ .mw-home-plane > div:last-child {
+    padding-left: 0;
   }
   .mw-home-plane > div:last-child > div {
     max-width: none;
   }
-  .mw-home:has(> .mw-hero:not(.mw-hero-wait)) .mw-home-plane div:has(> h2 + h5) {
+  .mw-hero:not(.mw-hero-wait) ~ .mw-home-plane [data-mawesi="home-greeting"] {
     display: none;
   }
 
@@ -972,7 +980,7 @@
     .mw-mine {
       padding: 26px var(--mw-gap) 0;
     }
-    .mw-home-plane > div:last-child {
+    .mw-mine ~ .mw-home-plane > div:last-child {
       padding-left: var(--mw-gap);
     }
     .mw-hero h2 small {

@@ -179,6 +179,8 @@ export const TEXT_PATCHES: TextPatch[] = [
       ],
     ],
   },
+  // El saludo de Plane en Inicio: el diseño nuevo tiene el suyo y esconde este (design.css).
+  { file: "apps/web/components/home/user-greetings.tsx", rules: [['<div className="my-6 flex flex-col items-center">', '<div className="my-6 flex flex-col items-center" data-mawesi="home-greeting">']] },
   // La descripción entera: Plane la corta a 140 px. Los ciclos piden su propio alto y siguen igual.
   { file: "apps/web/components/issues/issue-detail/description-overflow.tsx", rules: [["maxHeight = 140", "maxHeight = Infinity"]] },
   // Comentarios primero, con cuántos hay. Quien ya eligió otra pestaña la conserva (Plane la guarda en el navegador).

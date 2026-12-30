@@ -82,6 +82,13 @@ test("ninguna regla de design.css vale con el diseño de siempre", () => {
   assert.equal(outside.replace(/\s+/g, " ").trim(), ':root[data-mawesi-design="new"] {}');
 });
 
+test("`:has()` solo en elementos chicos: en un contenedor que Plane llena, cada cosa que agrega recalcula la página entera", () => {
+  const css = readFileSync(new URL("../ext/design/design.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const used = [...css.matchAll(/([^\s{};,>+~]+):has\([^{]*/g)].map((m) => m[0].trim());
+  assert.ok(used.length > 0);
+  for (const rule of used) assert.match(rule, /^(main:has\(> \.mw-head\)$|\.mw-band:has\(|label:has\()/, rule);
+});
+
 test("el tema contrario conserva el contraste", () => {
   for (const [a, b] of [["light", "dark"], ["light-contrast", "dark-contrast"]]) {
     assert.equal(opposite(a), b);
