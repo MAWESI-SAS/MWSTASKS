@@ -46,6 +46,21 @@ def go(page, url):
     page.locator("[data-mawesi=design-band], [data-mawesi=topbar]").first.wait_for(timeout=90000)
 
 
+def styling(page, url, editors):
+    """Segundos que el navegador pasa calculando estilos hasta que la pantalla tiene `editors` editores y se calma. No
+    depende de cuánto tarde el servidor; se compara contra el otro diseño, en la misma máquina."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Performance.enable")
+    spent = lambda: next(m["value"] for m in cdp.send("Performance.getMetrics")["metrics"] if m["name"] == "RecalcStyleDuration")
+    page.goto("about:blank")
+    start = spent()
+    go(page, url)
+    page.wait_for_function(f"document.querySelectorAll('.ProseMirror').length >= {editors}", timeout=90000)
+    page.wait_for_timeout(1500)
+    end = spent()
+    return end - start if end >= start else end  # al cambiar de proceso la cuenta vuelve a cero
+
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     cx = b.new_context(viewport={"width": 1440, "height": 900})
@@ -194,6 +209,26 @@ with sync_playwright() as p:
     ok("tocar el recorrido abre la lista de pasos", lambda: expect(pg.locator("[data-mawesi=design-trip-list] li").first).to_be_visible())
     pg.keyboard.press("Escape")
     pg.screenshot(path=f"{OUT}/diseno-tarea.png")
+
+    # ---- Con mucho contenido no se frena: Plane crea un editor por comentario y uno por nota adhesiva
+    LONG = "<p>" + "".join(f"Paso {n}: revisar <code>archivo_{n}</code> y <strong>avisar</strong>. " for n in range(6)) + "</p><ul>" + "<li><p>Punto con <code>código</code>.</p></li>" * 6 + "</ul>"
+    BULK = """async ([url, bodies]) => {
+      const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '', ids = [];
+      for (const body of bodies) ids.push((await (await fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(body) })).json()).id);
+      return ids; }"""
+    busy = call("POST", f"{A}/issues/", {"name": TITLE + " con comentarios"})["data"]
+    pg.evaluate(BULK, [f"{A}/issues/{busy['id']}/comments/", [{"comment_html": LONG}] * 46])
+    stickies = pg.evaluate(BULK, [f"/api/workspaces/{WS}/stickies/", [{"name": f"Nota {n}", "description_html": LONG} for n in range(30)]])
+    old = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
+    op = old.new_page()
+    for name, url, editors in (("una tarea con 46 comentarios", f"{BASE}/{WS}/browse/CQA-{busy['sequence_id']}/", 46), ("el Inicio con 30 notas", HOME, 30)):
+        was, now = styling(op, url, editors), styling(pg, url, editors)
+        ok(f"{name} no se frena (estilos: {now:.1f} s; en el de siempre, {was:.1f} s)", lambda: now <= 2.5 * was + 0.5)
+    old.close()
+    call("DELETE", f"{A}/issues/{busy['id']}/")
+    for sticky in stickies:
+        call("DELETE", f"/api/workspaces/{WS}/stickies/{sticky}/")
+    go(pg, URL)
 
     # ---- Cronómetro: en la banda, no flotando
     call("POST", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/timer/start/", {})
