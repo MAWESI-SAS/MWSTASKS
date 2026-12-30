@@ -183,7 +183,7 @@ Los dos diseños viven en la misma versión y cada navegador usa uno. **El de si
 | Si la banda falla | `design/boundary.tsx` vuelve solo al de siempre y lo avisa. Si falla otra pieza, desaparece esa pieza |
 
 - `design/mode.ts` lee el diseño una sola vez, antes de dibujar. También cuida la marca en `<html>`: React la borra al arrancar. Cambiarlo siempre recarga la página: no queda nada del otro.
-- Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas o el recorrido.
+- Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas o el recorrido. Sí hay 3 archivos compartidos más por pantalla (unos 17 KB de 6,3 MB), por cómo se reparte el código.
 - El menú lateral arranca cerrado en el nuevo. Plane guarda eso en `app_sidebar_collapsed`, que es de los dos: se guarda el valor anterior y se devuelve al volver.
 - `design/top-band.tsx` reemplaza la barra de Plane con las piezas de Plane. Al actualizar, comparar con `components/navigation/top-navigation-root.tsx`: lo que Plane agregue ahí hay que sumarlo.
 - Recorrido (`design/trip.tsx`): `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/trip/` (`plane_mawesi/trip.py`). Sale del historial de Plane y de las horas; no guarda nada.

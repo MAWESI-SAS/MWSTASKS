@@ -39,6 +39,13 @@ def soon(check, seconds=15):
     return False
 
 
+def go(page, url):
+    """Abre y espera la barra (la de siempre o la nueva). Plane admite 30 cargas por minuto por IP (`/api/instances/` cuenta
+    a todos como anónimos) y la suite sale de una sola: si se pasa, muestra "didn't start" y reintenta sola."""
+    page.goto(url, wait_until="networkidle")
+    page.locator("[data-mawesi=design-band], [data-mawesi=topbar]").first.wait_for(timeout=90000)
+
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     cx = b.new_context(viewport={"width": 1440, "height": 900})
@@ -55,9 +62,9 @@ with sync_playwright() as p:
     # Se pide antes de entrar: tiene que sobrevivir al inicio de sesión.
     pg.goto(BASE + "/?diseno=nuevo")
     ok("el pedido sale de la dirección", lambda: expect(pg).not_to_have_url(re.compile("diseno")))
-    pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
+    pg.wait_for_selector("input[name=email]", timeout=90000); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
-    ok("el pedido sobrevive al inicio de sesión", lambda: expect(band).to_be_visible(timeout=30000))
+    ok("el pedido sobrevive al inicio de sesión", lambda: expect(band).to_be_visible(timeout=90000))
     call = lambda method, url, body=None: pg.evaluate(API, [method, url, body])
     call("PATCH", "/api/users/me/profile/", {"language": "es"})
     me = call("GET", "/api/users/me/")["data"]["id"]
@@ -69,7 +76,7 @@ with sync_playwright() as p:
     cp = clean.new_page()
     asked = []
     cp.on("request", lambda r: asked.append(r.url) if re.search(r"top-band|task-band|project-tabs|/trip/", r.url) else None)
-    cp.goto(BOARD, wait_until="networkidle")
+    go(cp, BOARD)
     ok("sin pedirlo, el diseño de siempre", lambda: expect(cp.locator("[data-mawesi=topbar]")).to_be_visible())
     ok("sin pedirlo, ni marca ni piezas nuevas", lambda: not cp.evaluate(MARKED) and cp.locator("[data-mawesi^=design-]").count() == 0)
     ok("sin pedirlo, no descarga las piezas nuevas", lambda: asked == [])
@@ -77,13 +84,13 @@ with sync_playwright() as p:
     clean.close()
 
     # ---- Banda y menú lateral
-    pg.goto(HOME, wait_until="networkidle")
+    go(pg, HOME)
     ok("al recargar sigue el diseño nuevo", lambda: expect(band).to_be_visible())
     ok("en vez de la barra de siempre", lambda: expect(topbar).to_have_count(0))
     ok("el menú lateral arranca cerrado", lambda: expect(side).to_have_attribute("aria-hidden", "true"))
     pg.locator("[data-mawesi=design-menu]").click()
     ok("se abre desde la banda", lambda: expect(side).to_have_attribute("aria-hidden", "false"))
-    pg.reload(wait_until="networkidle")
+    go(pg, pg.url)
     ok("y queda abierto al recargar", lambda: expect(side).to_have_attribute("aria-hidden", "false"))
     pg.locator("[data-mawesi=design-menu]").click()
     nav = band.get_by_role("navigation")
@@ -93,7 +100,7 @@ with sync_playwright() as p:
         ok(f"y marca {name}", lambda: expect(nav.get_by_role("link", name=name, exact=True)).to_have_attribute("aria-current", "page"))
 
     # ---- Secciones del proyecto
-    pg.goto(BOARD, wait_until="networkidle")
+    go(pg, BOARD)
     tabs = pg.locator("[data-mawesi=design-tabs]")
     tabs.get_by_role("link", name="Tabla", exact=True).click()
     ok("la pestaña Tabla abre la Tabla", lambda: expect(pg).to_have_url(re.compile("mawesi-tabla")))
@@ -111,10 +118,14 @@ with sync_playwright() as p:
     # ---- La tarea
     issue = call("POST", f"{A}/issues/", {"name": TITLE, "description_html": "<p>Cuerpo de la tarea.</p>", "priority": "high"})["data"]
     I, URL = f"{A}/issues/{issue['id']}", f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/"
-    pg.goto(URL, wait_until="networkidle")
+    go(pg, URL)
     task, trip = pg.locator("[data-mawesi=design-task]"), pg.locator("[data-mawesi=design-trip]")
     ok("el título está en la banda, una sola vez", lambda: expect(task.locator("textarea")).to_have_value(TITLE) or pg.locator("textarea").filter(has_text=TITLE).count() <= 1)
     ok("el recorrido empieza en quien la creó", lambda: expect(trip.locator("li")).to_have_count(1))
+    ok("la tarea se desplaza entera, con una sola barra", lambda: pg.evaluate("""() => {
+      const box = document.querySelector('[data-mawesi=task-layout]');
+      const own = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1;
+      return own(box) && [...box.querySelectorAll('*')].filter((e) => own(e) && e.tagName !== 'TEXTAREA').length === 0; }"""))
     ok("sin responsable, el botón dice Asignar", lambda: expect(pg.locator("[data-mawesi=design-pass]")).to_have_text("Asignar a…"))
     task.locator("textarea").fill(TITLE + " editado"); pg.keyboard.press("Tab")
     ok("el título se edita en la banda", lambda: soon(lambda: call("GET", f"{I}/")["data"]["name"] == TITLE + " editado"))
@@ -152,7 +163,7 @@ with sync_playwright() as p:
 
     # ---- Cronómetro: en la banda, no flotando
     call("POST", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/timer/start/", {})
-    pg.reload(wait_until="networkidle")
+    go(pg, pg.url)
     timer = band.locator("[data-mawesi=running-timer]")
     ok("el cronómetro está en la banda", lambda: expect(timer).to_contain_text(f"CQA-{issue['sequence_id']}"))
     ok("una sola vez", lambda: expect(pg.locator("[data-mawesi=running-timer]")).to_have_count(1))
@@ -165,13 +176,13 @@ with sync_playwright() as p:
     ok("y se descarta desde ahí", lambda: expect(timer).to_have_count(0))
 
     # ---- Vista rápida: igual que siempre, con su propio título
-    pg.goto(BOARD, wait_until="networkidle")
+    go(pg, BOARD)
     pg.get_by_text(TITLE + " editado", exact=True).last.click()
     ok("la vista rápida conserva su título", lambda: expect(pg.locator("textarea").filter(has_text=TITLE)).to_be_visible())
 
     # ---- Celular
     phone = b.new_context(viewport={"width": 390, "height": 844}, storage_state=cx.storage_state(), is_mobile=True, has_touch=True)
-    ph = phone.new_page(); ph.goto(URL, wait_until="networkidle")
+    ph = phone.new_page(); go(ph, URL)
     ok("celular: el recorrido y sus botones", lambda: expect(ph.locator("[data-mawesi=design-pass]")).to_be_visible())
     ok("celular: nada se sale de la pantalla", lambda: ph.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
     ok("celular: el menú de la persona se ve entero", lambda: ph.evaluate("() => { const r = document.querySelector('.mw-tools > :last-child').getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }"))
@@ -179,33 +190,33 @@ with sync_playwright() as p:
     phone.close()
 
     # ---- Volver: por el botón, por la dirección, y solo si algo falla
-    pg.goto(URL, wait_until="networkidle")
+    go(pg, URL)
     pg.locator("[data-mawesi=design-back]").click()
-    ok("el botón vuelve al diseño de siempre", lambda: expect(topbar).to_be_visible(timeout=30000))
+    ok("el botón vuelve al diseño de siempre", lambda: expect(topbar).to_be_visible(timeout=90000))
     ok("en la misma pantalla", lambda: expect(pg).to_have_url(URL))
     ok("sin rastro del nuevo", lambda: not pg.evaluate(MARKED) and pg.locator("[data-mawesi^=design-]").count() == 0)
     ok("y el navegador como estaba", lambda: pg.evaluate(STORED) == before)
-    pg.goto(BOARD + "?diseno=nuevo"); ok("la dirección lo prende", lambda: expect(band).to_be_visible(timeout=30000))
-    pg.goto(BOARD + "?diseno=anterior"); ok("y la dirección lo apaga", lambda: expect(topbar).to_be_visible(timeout=30000))
+    pg.goto(BOARD + "?diseno=nuevo"); ok("la dirección lo prende", lambda: expect(band).to_be_visible(timeout=90000))
+    pg.goto(BOARD + "?diseno=anterior"); ok("y la dirección lo apaga", lambda: expect(topbar).to_be_visible(timeout=90000))
 
     fail = b.new_context(viewport={"width": 1440, "height": 900}, storage_state=cx.storage_state())
     fp = fail.new_page(); fp.route(re.compile(r"/top-band[^/]*\.js"), lambda r: r.abort())
     fp.goto(BOARD + "?diseno=nuevo")
-    ok("si la banda falla, vuelve sola al de siempre", lambda: expect(fp.locator("[data-mawesi=topbar]")).to_be_visible(timeout=30000))
+    ok("si la banda falla, vuelve sola al de siempre", lambda: expect(fp.locator("[data-mawesi=topbar]")).to_be_visible(timeout=90000))
     ok("y lo avisa", lambda: expect(fp.get_by_text("Volviste al diseño anterior").first).to_be_visible())
     fp.screenshot(path=f"{OUT}/diseno-falla.png")
     fail.close()
     part = b.new_context(viewport={"width": 1440, "height": 900}, storage_state=cx.storage_state())
     tp = part.new_page(); tp.route(re.compile("/trip/"), lambda r: r.fulfill(status=500, body="{}"))
-    tp.goto(URL + "?diseno=nuevo", wait_until="networkidle")
+    go(tp, URL + "?diseno=nuevo")
     ok("si falla el recorrido, la tarea sigue completa", lambda: expect(tp.locator("[data-mawesi=design-task] textarea")).to_have_value(TITLE + " editado"))
     ok("y se puede pasar igual", lambda: expect(tp.locator("[data-mawesi=design-pass]")).to_be_visible())
     part.close()
 
     call("DELETE", f"{I}/")
     call("PATCH", "/api/users/me/profile/", {"language": "en"})  # como lo dejan las demás pruebas
-    # Un rechazo sin mensaje ("undefined") salió algunas veces al abrir una tarea recién creada, sin poder repetirlo aparte.
-    # Hipótesis: un servicio de Plane con el pedido cortado (lanzan `error?.response?.data`). Se muestra, no corta la prueba.
+    # Un rechazo sin mensaje ("undefined") sale a veces al dejar la lista del proyecto. Hipótesis: un servicio de Plane con
+    # el pedido cortado (lanzan `error?.response?.data`). Se muestra, no corta la prueba.
     checks["sin errores de JavaScript"] = not [e for e in errors if not e.endswith(": undefined")]
     b.close()
 
