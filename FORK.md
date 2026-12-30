@@ -186,6 +186,8 @@ Los dos diseños viven en la misma versión y cada navegador usa uno. **El de si
 - Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas o el recorrido. Sí hay 3 archivos compartidos más por pantalla (unos 17 KB de 6,3 MB), por cómo se reparte el código.
 - El menú lateral arranca cerrado en el nuevo. Plane guarda eso en `app_sidebar_collapsed`, que es de los dos: se guarda el valor anterior y se devuelve al volver.
 - `design/top-band.tsx` reemplaza la barra de Plane con las piezas de Plane. Al actualizar, comparar con `components/navigation/top-navigation-root.tsx`: lo que Plane agregue ahí hay que sumarlo.
+- Tema claro u oscuro (`design/theme-button.tsx`): un botón de la banda que cambia sin recargar. Guarda en el perfil con `updateUserTheme` de Plane, igual que Preferencias, donde siguen "Preferencia del sistema" y los demás temas. `next-themes` entra por `design/plane.ts`.
+- Al sumar un control a la banda, mirar el celular: con el cronómetro prendido hay uno más y no puede quedar afuera el botón para volver.
 - Recorrido (`design/trip.tsx`): `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/trip/` (`plane_mawesi/trip.py`). Sale del historial de Plane y de las horas; no guarda nada.
 - "Pasar a…" (`design/pass-dialog.tsx`) usa las acciones de Plane para responsables y comentarios: historial, avisos y permisos son los de siempre.
 - E2E `web/e2e/design.py`.

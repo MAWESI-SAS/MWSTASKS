@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { KEY, SIDEBAR, SIDEBAR_BEFORE, settle } from "../ext/design/mode.ts";
+import { KEY, SIDEBAR, SIDEBAR_BEFORE, opposite, settle } from "../ext/design/mode.ts";
 import { fold, spread, strokes } from "../ext/design/trip-path.ts";
 
 const box = (start: Record<string, string> = {}) => {
@@ -79,4 +79,11 @@ test("ninguna regla de design.css vale con el diseño de siempre", () => {
   }
   assert.equal(depth, 0);
   assert.equal(outside.replace(/\s+/g, " ").trim(), ':root[data-mawesi-design="new"] {}');
+});
+
+test("el tema contrario conserva el contraste", () => {
+  for (const [a, b] of [["light", "dark"], ["light-contrast", "dark-contrast"]]) {
+    assert.equal(opposite(a), b);
+    assert.equal(opposite(b), a);
+  }
 });

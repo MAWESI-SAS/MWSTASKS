@@ -6,6 +6,7 @@
  * diseño de siempre, nada de esto se descarga antes de que Plane lo pida.
  */
 export { Popover } from "@base-ui/react/popover";
+export { useTheme } from "next-themes";
 export { InboxOutline, LeftSidePaneOutline } from "@makeplane/propel/icons";
 export { TopNavPowerK } from "@/components/navigation";
 export { useNavigationItems } from "@/components/navigation/use-navigation-items";

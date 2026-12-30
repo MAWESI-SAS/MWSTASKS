@@ -75,6 +75,9 @@ const read = (): Design => {
 export const DESIGN: Design = read();
 export const isNew = DESIGN === "new";
 
+/** El tema contrario, con el mismo contraste: light ↔ dark, light-contrast ↔ dark-contrast. */
+export const opposite = (theme: string) => (theme.startsWith("dark") ? theme.replace("dark", "light") : theme.replace("light", "dark"));
+
 const FAILED = "mawesi_design_failed";
 
 const go = (value: "nuevo" | "anterior") => {

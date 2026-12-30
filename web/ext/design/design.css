@@ -598,7 +598,41 @@
       padding-bottom: calc(58px + env(safe-area-inset-bottom));
     }
   }
-  /* Celular: del espacio de trabajo queda el logo, y de "Código fuente" y el cronómetro, lo mínimo */
+  /* Con el cronómetro prendido la banda tiene un control más y no puede empujar afuera el botón para volver:
+     primero se quedan sin texto los botones y, en pantallas angostas, el cronómetro baja a su propia fila. */
+  @media (max-width: 1400px) {
+    .mw-band:has(> .mw-timer) :is(.mw-new, .mw-back) {
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+    }
+    .mw-band:has(> .mw-timer) :is(.mw-new, .mw-back) span {
+      display: none;
+    }
+  }
+  @media (max-width: 1180px) {
+    .mw-band:has(> .mw-timer) {
+      flex-wrap: wrap;
+      padding-block: 8px;
+    }
+    .mw-band:has(> .mw-timer)::before {
+      order: 1;
+      flex: 0 0 100%;
+      content: "";
+    }
+    .mw-timer {
+      order: 1;
+      margin-left: auto;
+    }
+  }
+  @media (min-width: 1001px) and (max-width: 1180px) {
+    .mw-band:has(> .mw-timer) .mw-search {
+      flex: 1 1 36px;
+      max-width: 300px;
+    }
+  }
+  /* Celular: del espacio de trabajo queda el logo, y de "Código fuente", el símbolo */
   @media (max-width: 640px) {
     .mw-band {
       gap: 4px;
@@ -616,13 +650,32 @@
       padding: 8px;
       background: transparent;
     }
-    .mw-tools [data-mawesi="source-link"] span,
-    .mw-timer > svg,
-    .mw-timer > a {
+    .mw-tools [data-mawesi="source-link"] span {
       display: none;
     }
     .mw-search {
       margin-left: 0;
+    }
+    .mw-timer {
+      flex: 1;
+    }
+    .mw-timer > a {
+      flex: 1;
+    }
+  }
+  @media (max-width: 400px) {
+    .mw-band {
+      gap: 2px;
+      padding-inline: 6px;
+    }
+    .mw-band .mw-round {
+      width: 32px;
+    }
+  }
+  @media (max-width: 356px) {
+    .mw-band {
+      flex-wrap: wrap;
+      padding-block: 8px;
     }
   }
 }

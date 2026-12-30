@@ -17,6 +17,7 @@ import { EUserPermissions, EUserPermissionsLevel, Tooltip, useIssueDetail, usePr
 import { AlarmClock, BookOpen, House, Plus, RotateCcw, SquareKanban, Users } from "../ui/icons";
 import { RunningTimer } from "../worklog/running-timer";
 import { goBack } from "./mode";
+import { ThemeButton } from "./theme-button";
 import { HelpMenuRoot, InboxOutline, LeftSidePaneOutline, TopNavPowerK, UserMenuRoot, WorkspaceMenuRoot, useAppTheme, useCommandPalette, useWorkspaceNotifications } from "./plane";
 
 const lastKey = (ws: string) => `mawesi_design_last_project:${ws}`;
@@ -117,6 +118,7 @@ const TopBand = observer(function TopBand() {
         </button>
       )}
       <div className="mw-tools">
+        <ThemeButton />
         <Inbox ws={ws} />
         <HelpMenuRoot />
         <StarUsOnGitHubLink />
