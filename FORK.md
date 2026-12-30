@@ -29,8 +29,11 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 | `components/issues/issue-detail-widgets/attachments/root` | `overrides/issues/attachments-collapsible.tsx`: un bloque con nombre adonde llega el enlace |
 | `components/issues/issue-detail/issue-activity/activity/activity-list` | `overrides/issues/activity-list.tsx`: pinta `field="worklog"`; el resto lo pinta Plane (que devuelve `null` para campos desconocidos) |
 | `components/workspace/sidebar/helper` | `overrides/workspace/sidebar-helper.tsx`: íconos de los ítems `mawesi_worklogs` (reloj), `mawesi_wiki` (libro) y `mawesi_workload` (personas); re-exporta todo lo demás |
-| `components/navigation/top-navigation-root` | `overrides/navigation/top-navigation-root.tsx`: envuelve la barra superior en `.mawesi-topbar` (`display: contents`, sin cambiar el layout) para pintarla en blanco sobre el gradiente |
-| `components/workspace/sidebar/project-navigation` | `overrides/workspace/project-navigation.tsx`: pasa la prop `additionalNavigationItems` (existe en Plane, CE no la usa) con el ítem "Tabla" y dibuja debajo el árbol "Carpeta > Lista" (`folders/module-tree.tsx`), armado con los módulos `"Carpeta / Lista"`. Solo en el modo de menú "acordeón" (el de por defecto). El árbol es la única forma de ordenar listas: menús "⋯" para crear/renombrar/mover/borrar (`folders/tree-dialog.tsx`; mismos permisos que la API de módulos: crear/editar admin y miembro, borrar admin o creador) y el ítem "Módulos" de Plane se oculta con CSS (`folders/tree.css`, dentro de `[data-mawesi=project-nav]`) porque Plane lo arma en `baseNavigation` sin prop para quitarlo. Respeta el interruptor `module_view` del proyecto |
+| `components/navigation/top-navigation-root` | `overrides/navigation/top-navigation-root.tsx`: envuelve la barra superior en `.mawesi-topbar` (`display: contents`, sin cambiar el layout) para pintarla en blanco sobre el gradiente. Con el diseño nuevo dibuja `design/top-band.tsx` en su lugar |
+| `components/core/app-header` | `overrides/core/app-header.tsx`: diseño nuevo: el encabezado de cada pantalla es parte de la banda y, dentro de un proyecto, lleva sus secciones como pestañas (`design/project-tabs.tsx`, con la lista de Plane `use-navigation-items`). Diseño de siempre: el de Plane tal cual |
+| `components/home/root` | `overrides/home/root.tsx`: diseño nuevo: mapa de tareas y "Tus tareas" alrededor del Inicio de Plane (ver "Diseño nuevo"). Con el de siempre devuelve el de Plane sin envolver |
+| `components/issues/title-input`, `components/issues/issue-detail/detail-meta-row` | `overrides/issues/title-input.tsx` y `detail-meta-row.tsx`: diseño nuevo: en la página de la tarea, un portal los lleva a la banda (`design/slots.ts`); en la vista rápida quedan donde Plane los pone. Diseño de siempre: los de Plane tal cual |
+| `components/workspace/sidebar/project-navigation` | `overrides/workspace/project-navigation.tsx`: pasa la prop `additionalNavigationItems` (existe en Plane, CE no la usa) con el ítem "Tabla" y dibuja debajo el árbol "Carpeta > Lista" (`folders/module-tree.tsx`), armado con los módulos `"Carpeta / Lista"`. Solo en el modo de menú "acordeón" (el de por defecto). El árbol es la única forma de ordenar listas: menús "⋯" para crear/renombrar/mover/borrar (`folders/tree-dialog.tsx`; mismos permisos que la API de módulos: crear/editar admin y miembro, borrar admin o creador) y el ítem "Módulos" de Plane se oculta con CSS (`folders/tree.css`, dentro de `[data-mawesi=project-nav]`) porque Plane lo arma en `baseNavigation` sin prop para quitarlo. Respeta el interruptor `module_view` del proyecto. Los ítems propios salen de `projects/nav-items.ts` |
 | `components/issues/issue-layouts/properties/all-properties` | `overrides/issues/all-properties.tsx`: chip de horas al final de las propiedades de la tarjeta (tablero y lista). El contenedor de Plane queda en `contents` para compartir el flex. Los totales se piden en lote por proyecto (`worklog/totals.ts`). Pasa a Plane `displayProperties` apagando las propiedades sin valor (prioridad, fechas, responsables, etiquetas, estimado, lista, ciclo) y la lista/ciclo de la ruta actual, como Linear; el estado se apaga solo cuando la vista está agrupada por estado (lee `group_by` de `useIssues(useIssueStoreType()).issuesFilter`) |
 | `components/issues/issue-layouts/kanban/default` | `overrides/kanban/kanban-default.tsx`: con `group_by=state` y sin subgrupos, las columnas vacías arrancan plegadas (franja de 44px de Plane). En `collapsedGroups.group_by` se guarda lo que la persona eligió: `<estado>` = la plegó, `open:<estado>` = la abrió (`board/folding.ts`). Envuelve `handleCollapsedGroups` |
 | `components/project/form` | `overrides/project/form.tsx`: bloque "Logo con imagen" (`projects/logo-upload.tsx`, solo admins) arriba del formulario de Plane, que se vuelve a montar (`key` = url de la imagen) porque guarda una copia de `logo_props` y la manda entera en "Update project" |
@@ -138,7 +141,8 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 - `ext/nav.ts` agrega "Horas" a `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (arreglo exportado de Plane). Aparece
   en "More" (como Vistas/Análisis) y cada usuario puede fijarlo. El label no existe en el i18n de Plane: se muestra tal cual.
 
-Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único).
+Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único). Lo que usa nada más la banda nueva está en
+`web/ext/design/plane.ts`, para que no se descargue con el diseño de siempre.
 Íconos: **solo** de `web/ext/ui/icons.tsx` (dibujos de Lucide copiados). No importar `lucide-react`: la web de Plane v1.5 ya no
 lo trae.
 
@@ -165,6 +169,30 @@ desestructurarlos. Usar las funciones flecha del store raíz (p. ej. `useIssueDe
 | `(projects)/_sidebar.tsx` y `sidebar/sidebar-wrapper.tsx` (en memoria) | Celular: el menú abre cerrado. Plane lo dibuja dos veces y cada copia hacía "alternar" al cargar; además `onCollapsedChange` volvía a guardar el valor viejo. Sacar cuando Plane lo corrija (E2E `language.py`) |
 | `issue-detail/description-overflow.tsx`, `issue-activity/root.tsx`, `sidebar-sections.tsx`, `sidebar-group.tsx`, `parent-select.tsx`, `issue-detail-widgets/action-buttons.tsx` y `attachment/attachment-item-list.tsx` (en memoria, `ext/text-patches.ts`, sección "Detalle de la tarea") | Descripción entera (Plane la corta a 140 px), comentarios primero y con su cantidad, un solo grupo "Detalles" en dos columnas donde entra, la autoría en un renglón, botones de la barra con texto, adjuntos en grilla con las imágenes primero. Lo que importan esos archivos sale de `ext/detail/plane-hooks.ts` (alias `@mawesi/detail`). E2E `detail.py` |
 | `kanban/default.tsx`, `kanban/block.tsx`, `kanban/swimlanes.tsx`, `modules/(detail)/[moduleId]/page.tsx` y `modules/(detail)/header.tsx` (en memoria, `ext/text-patches.ts`, sección "Diseño") | Columnas del tablero de 280px (vacías 200px) en vez de 350px; título de la tarjeta en hasta 2 líneas (`kanban/block.tsx`); panel de la lista cerrado por defecto (`module_sidebar_collapsed` = `"true"`). El build falla si Plane cambia el texto |
+
+| `issue-detail/root.tsx` (en memoria, `ext/text-patches.ts`, sección "Detalle de la tarea") | `data-mawesi="task-layout"` en el contenedor y `<TaskBand>` adentro (alias `@mawesi/design`, `ext/design/plane-hooks.tsx`): la banda de la tarea del diseño nuevo. Con el de siempre no dibuja nada |
+
+## Diseño nuevo (`ext/design/`)
+
+Los dos diseños viven en la misma versión y cada navegador usa uno. **El de siempre es el de por defecto.**
+
+| Qué | Cómo |
+|---|---|
+| Prenderlo | Abrir cualquier pantalla con `?diseno=nuevo` |
+| Volver | Botón "Diseño anterior" de la banda, o abrir cualquier pantalla con `?diseno=anterior` (sirve aunque la pantalla nueva no abra) |
+| Dónde se guarda | `localStorage` (`mawesi_design`). Ni la base ni una versión nueva lo cambian |
+| Si la banda falla | `design/boundary.tsx` vuelve solo al de siempre y lo avisa. Si falla otra pieza, desaparece esa pieza |
+
+- `design/mode.ts` lee el diseño una sola vez, antes de dibujar. También cuida la marca en `<html>`: React la borra al arrancar. Cambiarlo siempre recarga la página: no queda nada del otro.
+- Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas, el recorrido o el Inicio. Sí hay 2 o 3 archivos compartidos más por pantalla (entre 18 y 25 KB de 6,3 MB), por cómo se reparte el código.
+- El menú lateral arranca cerrado en el nuevo. Plane guarda eso en `app_sidebar_collapsed`, que es de los dos: se guarda el valor anterior y se devuelve al volver.
+- `design/top-band.tsx` reemplaza la barra de Plane con las piezas de Plane. Al actualizar, comparar con `components/navigation/top-navigation-root.tsx`: lo que Plane agregue ahí hay que sumarlo.
+- Tema claro u oscuro (`design/theme-button.tsx`): un botón de la banda que cambia sin recargar. Guarda en el perfil con `updateUserTheme` de Plane, igual que Preferencias, donde siguen "Preferencia del sistema" y los demás temas. `next-themes` y `PriorityIcon` entran por `design/plane.ts`.
+- Al sumar un control a la banda, mirar el celular: con el cronómetro prendido hay uno más y no puede quedar afuera el botón para volver. La E2E mide 12 anchos.
+- Inicio (`overrides/home/root.tsx`, `design/home-view.tsx`): arriba, un mapa con las tareas que se movieron en los últimos 7 días hábiles y por quién pasaron; abajo, "Tus tareas" y el Inicio de Plane completo, sin su saludo. Si lo nuestro falla, queda el de Plane. `GET /api/mawesi/workspaces/<slug>/home/` (`plane_mawesi/home.py`), de solo lectura y solo con los proyectos de quien llama. "Quién la tuvo" es quien hizo lo último en la tarea, no su responsable: muchas no tienen. La hoja de estilos apunta a clases de Plane en `.mw-home-plane` (saludo, títulos y bloques vacíos): mirarlo al actualizar.
+- Recorrido (`design/trip.tsx`): `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/trip/` (`plane_mawesi/trip.py`). Sale del historial de Plane y de las horas; no guarda nada.
+- "Pasar a…" (`design/pass-dialog.tsx`) usa las acciones de Plane para responsables y comentarios: historial, avisos y permisos son los de siempre.
+- E2E `web/e2e/design.py`.
 
 ## Backend
 

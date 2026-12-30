@@ -42,6 +42,11 @@ export const REPLACEMENTS: Record<string, string> = {
   "components/workspace/edition-badge": "overrides/workspace/edition-badge.tsx",
   "components/auth-screens/footer": "overrides/auth/footer.tsx",
   "components/core/page-title": "overrides/core/page-title.tsx",
+  // Diseño nuevo (design/mode.ts): el encabezado con las pestañas del proyecto, el Inicio con el mapa, y el título y los datos de la tarea en la banda
+  "components/core/app-header": "overrides/core/app-header.tsx",
+  "components/home/root": "overrides/home/root.tsx",
+  "components/issues/title-input": "overrides/issues/title-input.tsx",
+  "components/issues/issue-detail/detail-meta-row": "overrides/issues/detail-meta-row.tsx",
   // Login con Microsoft (punto de extensión de Plane: hooks/oauth/extended)
   "hooks/oauth/extended": "overrides/auth/oauth-extended.tsx",
 };

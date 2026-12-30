@@ -179,6 +179,13 @@ CATALOG = {
                                    query=[IDS]),
     ("GET", I + "sla/"): op("SLA y tiempo en cada estado", "SLA de la tarea (o `null`) y horas hábiles en cada estado.",
                             MEMBERS),
+    ("GET", I + "trip/"): op(
+        "Recorrido de la tarea", "Por quiénes pasó, en orden: quién la creó, la recibió, le cambió el estado o le registró "
+        "horas. `minutes`: minutos hábiles de cada tramo. `agents`: empleados AI del proyecto.", MEMBERS,
+        resp={"segments": [{"user_id": "<uuid>", "state": "In Progress", "group": "started",
+                            "since": "2027-01-04T13:00:00Z", "until": "2027-01-04T17:30:00Z", "minutes": 270}],
+              "people": {"<uuid>": {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}},
+              "agents": ["<uuid>"], "day_minutes": 540}),
     # Plantillas, repetición, reglas
     ("GET", P + "templates/"): op("Plantillas de tarea", "", MEMBERS, resp=[TEMPLATE]),
     ("POST", P + "templates/"): op("Crear una plantilla", "Prioridades: urgent, high, medium, low, none.", MEMBERS,
@@ -248,6 +255,15 @@ CATALOG = {
     ("PUT", W + "workload/capacity/"): op("Horas por día de una persona", "Para la Carga de trabajo: de 0 a 24.",
                                           "Solo admins del workspace.", body={"member_id": UUID, "hours_per_day": 6},
                                           resp={"member_id": UUID, "hours_per_day": 6.0}),
+    ("GET", W + "home/"): op(
+        "Inicio de quien llama", "Tareas con movimiento en los últimos 7 días hábiles, de los proyectos donde es miembro. "
+        "`tasks`: hasta 9; `path` dice quién hizo lo último en cada día (`null`: no existía o ya estaba cerrada). `mine`: "
+        "hasta 6 de sus tareas abiertas, por prioridad; `mine_total`: cuántas tiene.", MEMBERS,
+        resp={"days": ["2026-12-29", "2026-12-30"], "moved": 12, "finished": 4,
+              "tasks": [{"id": UUID, "key": "CON-12", "name": "Revisar el contrato", "group": "started", "path": [UUID2, UUID]}],
+              "people": {UUID2: {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}},
+              "mine": [{"id": UUID, "key": "CON-12", "name": "Revisar el contrato", "group": "started", "project": "Contratos",
+                        "state": "En curso", "priority": "high", "target_date": "2027-01-04"}], "mine_total": 1}),
     ("GET", W + "wiki/"): op("Buscar en la Wiki", "Páginas de todos los proyectos de quien llama. Ignora tildes.",
                              MEMBERS, query=[("q", "Texto a buscar.", False)]),
     ("POST", W + "pages/convert/"): op(
