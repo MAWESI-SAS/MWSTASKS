@@ -22,6 +22,7 @@ export const i18nInstance = (PlaneI18n as unknown as { i18nInstance: { language?
 export {
   API_BASE_URL,
   EUserPermissions,
+  EUserPermissionsLevel,
   GROUPED_PROJECT_SETTINGS,
   GROUPED_WORKSPACE_SETTINGS,
   PROJECT_SETTINGS_CATEGORY,
@@ -57,7 +58,8 @@ export { IssueActivityBlockComponent } from "@/components/issues/issue-detail/is
 export { useProject } from "@/hooks/store/use-project";
 export { useModule } from "@/hooks/store/use-module";
 export { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
-export { AppHeader } from "@/components/core/app-header";
+// Envuelto (diseño nuevo): se toma directo de overrides/, como PageHead.
+export { AppHeader } from "./overrides/core/app-header";
 export { ContentWrapper } from "@/components/core/content-wrapper";
 // PageHead propio (marca): desde ext/ el plugin NO reemplaza módulos, así que se toma directo de overrides/.
 export { PageHead } from "./overrides/core/page-title";

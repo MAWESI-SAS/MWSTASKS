@@ -15,7 +15,9 @@ import { needsReview } from "./format";
 import { refreshAfterStop, timerService, useElapsed, useTimer } from "./timer";
 import { TimerReview } from "./timer-review";
 
-export const RunningTimer = () => {
+type Props = { /** En la banda del diseño nuevo, en vez del aviso flotante. */ inBand?: boolean };
+
+export const RunningTimer = ({ inBand = false }: Props) => {
   const t = useT();
   const { workspaceSlug = "" } = useParams();
   const { timer } = useTimer(workspaceSlug);
@@ -43,7 +45,11 @@ export const RunningTimer = () => {
   return (
     <div
       data-mawesi="running-timer"
-      className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-lg border border-subtle bg-surface-1 px-3 py-2 text-13 shadow-raised-200"
+      className={
+        inBand
+          ? "mw-timer"
+          : "fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-lg border border-subtle bg-surface-1 px-3 py-2 text-13 shadow-raised-200"
+      }
     >
       <Timer className="h-4 w-4 shrink-0 text-accent-primary" aria-label={t("timer.running")} />
       <Link
@@ -51,7 +57,7 @@ export const RunningTimer = () => {
         className="min-w-0 max-w-56 truncate hover:underline"
         title={timer.issue_name}
       >
-        <span className="font-medium">{code}</span> {timer.issue_name}
+        <span className="font-medium">{code}</span> {!inBand && timer.issue_name}
       </Link>
       <span className="font-mono tabular-nums">{elapsed}</span>
       <button type="button" disabled={busy} onClick={() => (needsReview(timer.started_at) ? setReviewing(true) : void run("stop"))} aria-label={t("timer.stop")} title={t("timer.stop")} className="rounded p-1 text-danger-primary hover:bg-layer-1 disabled:opacity-50">

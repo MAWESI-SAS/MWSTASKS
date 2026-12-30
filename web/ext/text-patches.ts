@@ -168,6 +168,17 @@ export const TEXT_PATCHES: TextPatch[] = [
   { file: "apps/web/components/settings/mobile/nav.tsx", rules: [['aria-label="Toggle settings menu"', 'aria-label={t("settings")}']] },
 
   // ---- Detalle de la tarea ----
+  // Lugar para la banda del diseño nuevo (design/plane-hooks.tsx). Con el diseño de siempre, TaskBand no dibuja nada.
+  {
+    file: "apps/web/components/issues/issue-detail/root.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { TaskBand } from "@mawesi/design";'],
+      [
+        '<div className="relative flex h-full w-full overflow-hidden">',
+        '<div className="relative flex h-full w-full overflow-hidden" data-mawesi="task-layout">\n<TaskBand workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} disabled={is_archived || !isEditable} />',
+      ],
+    ],
+  },
   // La descripción entera: Plane la corta a 140 px. Los ciclos piden su propio alto y siguen igual.
   { file: "apps/web/components/issues/issue-detail/description-overflow.tsx", rules: [["maxHeight = 140", "maxHeight = Infinity"]] },
   // Comentarios primero, con cuántos hay. Quien ya eligió otra pestaña la conserva (Plane la guarda en el navegador).

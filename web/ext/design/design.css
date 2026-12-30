@@ -1,0 +1,628 @@
+/*
+ * Copyright (c) 2026-present MAWESI S.A.S.
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * Diseño nuevo. TODO cuelga de :root[data-mawesi-design="new"] (lo pone design/mode.ts): sin ese atributo, ninguna regla
+ * vale. web/tests/design.test.ts lo comprueba. Los colores de la banda son los de .mawesi-topbar (theme/shell.css).
+ */
+:root[data-mawesi-design="new"] {
+  --mw-person: #ffffff;
+  --mw-ai: #b592ff;
+  --mw-gap: 24px;
+
+  /* ---- Marco: la banda, el encabezado y el contenido a todo el ancho, sin recuadros ---- */
+  .mw-band {
+    position: relative;
+    z-index: 27;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 60px;
+    padding-inline: calc(var(--mw-gap) - 8px);
+  }
+  .mw-band + div > div:last-child {
+    padding: 0;
+  }
+  .mw-band + div > div:last-child > .rounded-lg {
+    border: 0;
+    border-radius: 0;
+  }
+  main:has(> .mw-head) {
+    background: transparent;
+  }
+  .mw-head + * {
+    background: var(--bg-surface-1);
+  }
+
+  /* Lo que la barra de siempre no tenía: botones principales, etiquetas y grupos de botones, también de vidrio */
+  --mw-bg-layer-3: var(--bg-layer-3);
+  --mw-bg-accent-primary: var(--bg-accent-primary);
+  --mw-bg-accent-primary-hover: var(--bg-accent-primary-hover);
+  --mw-bg-accent-subtle: var(--bg-accent-subtle);
+  --mw-txt-accent-primary: var(--txt-accent-primary);
+  --mw-txt-inverse: var(--txt-inverse);
+  .mw-head,
+  .mw-task {
+    --bg-layer-3: rgb(255 255 255 / 10%);
+    --bg-accent-primary: rgb(255 255 255 / 18%);
+    --bg-accent-primary-hover: rgb(255 255 255 / 28%);
+    --bg-accent-subtle: rgb(255 255 255 / 16%);
+    --txt-accent-primary: #ffffff;
+    --txt-inverse: #ffffff;
+  }
+  :is(.mw-head, .mw-task) :is([role="menu"], [role="listbox"], [role="dialog"]) {
+    --bg-layer-3: var(--mw-bg-layer-3);
+    --bg-accent-primary: var(--mw-bg-accent-primary);
+    --bg-accent-primary-hover: var(--mw-bg-accent-primary-hover);
+    --bg-accent-subtle: var(--mw-bg-accent-subtle);
+    --txt-accent-primary: var(--mw-txt-accent-primary);
+    --txt-inverse: var(--mw-txt-inverse);
+  }
+
+  /* ---- Fila 1 ---- */
+  .mw-round {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 99px;
+    color: var(--txt-icon-secondary);
+  }
+  .mw-round:hover,
+  .mw-round[aria-current] {
+    background: var(--bg-layer-1-hover);
+    color: #ffffff;
+  }
+  .mw-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid #2b3270;
+    border-radius: 99px;
+    background: #ffb09f;
+  }
+  .mw-ws {
+    display: flex;
+    flex: none;
+    max-width: 180px;
+  }
+  .mw-nav {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    margin-inline: 10px;
+  }
+  .mw-nav a {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding-inline: 13px;
+    border-radius: 99px;
+    color: rgb(255 255 255 / 84%);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .mw-nav a:hover {
+    background: var(--bg-layer-1);
+    color: #ffffff;
+  }
+  .mw-nav a[aria-current] {
+    background: #ffffff;
+    color: #1f2d5a;
+    font-weight: 600;
+  }
+  .mw-nav-icon {
+    display: none;
+    width: 18px;
+    height: 18px;
+  }
+  .mw-search {
+    flex: 0 1 300px;
+    min-width: 0;
+    margin-left: auto;
+  }
+  .mw-search > div,
+  .mw-search > div > div:first-child {
+    width: 100%;
+  }
+  .mw-new,
+  .mw-pass {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding-inline: 14px 17px;
+    border-radius: 99px;
+    background: #ffffff;
+    color: #1f2d5a;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .mw-new:hover,
+  .mw-pass:hover {
+    background: #e9e3f8;
+  }
+  .mw-timer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding-inline: 13px 6px;
+    border: 1px solid rgb(255 255 255 / 32%);
+    border-radius: 99px;
+    font-size: 13px;
+  }
+  .mw-timer > * {
+    color: #ffffff;
+  }
+  .mw-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .mw-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding-inline: 10px 12px;
+    border: 1px solid rgb(255 255 255 / 32%);
+    border-radius: 99px;
+    color: rgb(255 255 255 / 90%);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .mw-back:hover {
+    background: var(--bg-layer-1-hover);
+    color: #ffffff;
+  }
+
+  /* ---- Filas 2 y 3: encabezado de la pantalla y secciones del proyecto ---- */
+  .mw-head {
+    display: block;
+  }
+  .mw-head > div > :first-child {
+    border-bottom: 0;
+    padding-inline: var(--mw-gap);
+    --bg-surface-1: transparent;
+  }
+  /* El botón del menú lateral ya está en la banda, siempre en el mismo lugar */
+  .mw-head > div > :first-child > button:first-child {
+    display: none;
+  }
+  #main-sidebar[inert] {
+    border: 0;
+  }
+  .mw-tabs {
+    display: flex;
+    gap: 22px;
+    min-height: 42px;
+    padding-inline: var(--mw-gap);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mw-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding-block: 9px;
+    border-bottom: 3px solid transparent;
+    color: rgb(255 255 255 / 82%);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .mw-tab:hover {
+    border-color: rgb(255 255 255 / 40%);
+    color: #ffffff;
+  }
+  .mw-tab:is([aria-current], [data-on]) {
+    border-color: #ffffff;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .mw-lists {
+    width: min(320px, calc(100vw - 32px));
+    max-height: min(70vh, 560px);
+    padding: 8px 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-surface-1);
+    box-shadow: 0 18px 44px rgb(23 28 58 / 26%);
+    outline: none;
+    overflow-y: auto;
+  }
+  .mw-lists > div {
+    margin: 0;
+    border: 0;
+  }
+
+  /* ---- Banda de la tarea ---- */
+  .mw-task {
+    display: flex;
+    flex: 0 0 100%;
+    flex-direction: column;
+    gap: 14px;
+    padding: 6px var(--mw-gap) 24px;
+    background-image: var(--mawesi-shell);
+    background-attachment: fixed;
+    --txt-danger-primary: #ffb09f;
+    --mw-hole: #333372;
+  }
+  .mw-title:empty,
+  .mw-meta:empty {
+    display: none;
+  }
+  .mw-title * {
+    margin-left: 0;
+  }
+  .mw-title :is(textarea, h1, h2, h3, h4) {
+    padding-inline: 0;
+    background: transparent;
+    font-family: var(--font-heading);
+    font-size: clamp(24px, 2.5vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.18;
+    text-wrap: balance;
+  }
+  .mw-meta > * > div {
+    width: fit-content;
+    max-width: 100%;
+    row-gap: 4px;
+  }
+  .mw-meta > * > div > :not([data-divider]) {
+    flex: none;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .mw-task-wait {
+    min-height: 220px;
+  }
+  .mw-trip-wait {
+    height: 86px;
+  }
+
+  /* El recorrido */
+  .mw-trip {
+    width: 100%;
+    padding-top: 8px;
+  }
+  .mw-trip-line {
+    position: relative;
+  }
+  .mw-trip-line > svg {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
+  .mw-trip-line > svg path {
+    fill: none;
+    stroke: var(--mw-person);
+    stroke-linejoin: round;
+  }
+  .mw-trip-line > svg :is(path, circle)[data-ai] {
+    stroke: var(--mw-ai);
+  }
+  .mw-joint {
+    fill: var(--mw-hole);
+    stroke: var(--mw-person);
+    stroke-width: 4;
+  }
+  .mw-end circle {
+    fill: var(--mw-hole);
+    stroke: #ffffff;
+    stroke-width: 5;
+  }
+  .mw-end[data-group="completed"] circle {
+    fill: #8fe0b4;
+    stroke: #8fe0b4;
+  }
+  .mw-end[data-group="cancelled"] circle {
+    fill: #cfd0e4;
+    stroke: #cfd0e4;
+  }
+  .mw-trip-line > svg .mw-end path {
+    stroke: #1f2d5a;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .mw-trip li {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mw-leg {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding-block: 5px;
+    border-radius: 10px;
+    text-align: left;
+  }
+  .mw-leg > span:last-child {
+    min-width: 0;
+    line-height: 1.25;
+  }
+  .mw-leg :is(b, small) {
+    display: block;
+    overflow: hidden;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mw-leg small {
+    color: rgb(255 255 255 / 82%);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .mw-leg:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .mw-more {
+    flex: none;
+    height: 26px;
+    padding-inline: 9px;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 16%);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mw-more:hover {
+    background: rgb(255 255 255 / 26%);
+  }
+  .mw-pass-spot {
+    position: absolute;
+  }
+  .mw-trip > .mw-pass {
+    margin-top: 12px;
+  }
+  .mw-task > .mw-pass {
+    align-self: flex-start;
+  }
+
+  .mw-face {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 99px;
+    background: #1f2d5a;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+  }
+  .mw-face[data-ai] {
+    border-radius: 28%;
+    background: #e4d8fb;
+    color: #3d2478;
+  }
+  .mw-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mw-task .mw-face:not([data-ai]) {
+    background: #ffffff;
+    color: #1f2d5a;
+  }
+
+  /* Debajo de la banda, la tarea se desplaza entera: una sola barra en vez de tres */
+  @media (min-width: 768px) {
+    [data-mawesi="task-layout"]:has(> .mw-task) {
+      flex-wrap: wrap;
+      align-content: flex-start;
+      overflow: hidden auto;
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) > :not(.mw-task) {
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(2) {
+      padding-inline: var(--mw-gap) 40px;
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(3) {
+      border-left: 0;
+      margin-right: calc(var(--mw-gap) - 24px);
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) [data-mawesi="sidebar-panel"] {
+      height: auto;
+      overflow: visible;
+    }
+  }
+  @media (max-width: 767.98px) {
+    [data-mawesi="task-layout"]:has(> .mw-task) {
+      flex-direction: column;
+      overflow: hidden auto;
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) > .mw-task {
+      flex: none;
+    }
+    [data-mawesi="task-layout"]:has(> .mw-task) > :nth-child(2) {
+      flex: none;
+      height: auto;
+      padding-inline: var(--mw-gap);
+      overflow: visible;
+    }
+  }
+
+  /* ---- Diálogos (fuera de la banda: colores normales de Plane) ---- */
+  .mw-legs {
+    display: grid;
+    gap: 14px;
+  }
+  .mw-legs li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mw-legs b {
+    color: var(--txt-primary);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .mw-legs em {
+    margin-left: 8px;
+    color: var(--txt-secondary);
+    font-size: 13px;
+    font-style: normal;
+  }
+  .mw-legs small {
+    display: block;
+    color: var(--txt-secondary);
+    font-size: 13px;
+  }
+  .mw-choices {
+    display: grid;
+    gap: 14px;
+    max-height: 40vh;
+    padding: 2px;
+    overflow-y: auto;
+  }
+  .mw-choices fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+  }
+  .mw-choices legend {
+    padding-bottom: 7px;
+    color: var(--txt-secondary);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .mw-choices label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    color: var(--txt-primary);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .mw-choices label:hover {
+    background: var(--bg-layer-1);
+  }
+  .mw-choices label:has(:checked) {
+    border-color: #8f66dc;
+    box-shadow: inset 0 0 0 1px #8f66dc;
+  }
+  .mw-choices label:has(:focus-visible) {
+    outline: 2px solid #8f66dc;
+    outline-offset: 2px;
+  }
+  .mw-choices input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mw-choices label > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---- Foco y tamaños menores ---- */
+  .mawesi-topbar :is(a, button):focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+  @media (max-width: 1240px) {
+    .mw-back span,
+    .mw-new span {
+      display: none;
+    }
+    .mw-new {
+      justify-content: center;
+      width: 36px;
+      padding: 0;
+    }
+    .mw-back {
+      justify-content: center;
+      width: 32px;
+      padding: 0;
+    }
+    .mw-nav a {
+      padding-inline: 10px;
+    }
+  }
+  @media (max-width: 1000px) {
+    --mw-gap: 16px;
+    .mw-search {
+      flex: 0 0 36px;
+    }
+    .mw-nav {
+      position: fixed;
+      z-index: 28;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      margin: 0;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: #1f2d5a;
+      justify-content: space-around;
+    }
+    .mw-nav a {
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      justify-content: center;
+      height: 46px;
+      padding-inline: 4px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .mw-nav-icon {
+      display: block;
+    }
+    .mw-band + div {
+      padding-bottom: calc(58px + env(safe-area-inset-bottom));
+    }
+  }
+  /* Celular: del espacio de trabajo queda el logo, y de "Código fuente" y el cronómetro, lo mínimo */
+  @media (max-width: 640px) {
+    .mw-band {
+      gap: 4px;
+      min-height: 52px;
+      padding-inline: 10px;
+    }
+    .mw-ws h4 {
+      display: none;
+    }
+    .mw-tools {
+      gap: 0;
+      margin-left: auto;
+    }
+    .mw-tools [data-mawesi="source-link"] {
+      padding: 8px;
+      background: transparent;
+    }
+    .mw-tools [data-mawesi="source-link"] span,
+    .mw-timer > svg,
+    .mw-timer > a {
+      display: none;
+    }
+    .mw-search {
+      margin-left: 0;
+    }
+  }
+}
