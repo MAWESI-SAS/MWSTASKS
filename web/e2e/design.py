@@ -46,6 +46,9 @@ with sync_playwright() as p:
     errors = []
     # El 418 lo da Plane en cada carga, también con el diseño de siempre: React rearma la página al arrancar.
     pg.on("pageerror", lambda e: None if "#418" in str(e) else errors.append(f"después de «{list(checks)[-1:]}»: {str(e)[:200]}"))
+    # Dice en qué pantalla quedó una promesa sin atender.
+    pg.on("console", lambda m: print(m.text) if m.text.startswith("[sin atender]") else None)
+    pg.add_init_script("addEventListener('unhandledrejection', (e) => console.warn('[sin atender]', location.pathname, String(e.reason)))")
     band, topbar = pg.locator("[data-mawesi=design-band]"), pg.locator("[data-mawesi=topbar]")
     side = pg.locator("#main-sidebar")
 
@@ -69,7 +72,7 @@ with sync_playwright() as p:
     cp.goto(BOARD, wait_until="networkidle")
     ok("sin pedirlo, el diseño de siempre", lambda: expect(cp.locator("[data-mawesi=topbar]")).to_be_visible())
     ok("sin pedirlo, ni marca ni piezas nuevas", lambda: not cp.evaluate(MARKED) and cp.locator("[data-mawesi^=design-]").count() == 0)
-    ok("sin pedirlo, no descarga nada nuevo", lambda: asked == [])
+    ok("sin pedirlo, no descarga las piezas nuevas", lambda: asked == [])
     before = cp.evaluate(STORED)
     clean.close()
 
@@ -201,7 +204,8 @@ with sync_playwright() as p:
 
     call("DELETE", f"{I}/")
     call("PATCH", "/api/users/me/profile/", {"language": "en"})  # como lo dejan las demás pruebas
-    # Sin mensaje ("undefined"): un servicio de Plane al que el navegador le cortó el pedido por salir de la página.
+    # Un rechazo sin mensaje ("undefined") salió algunas veces al abrir una tarea recién creada, sin poder repetirlo aparte.
+    # Hipótesis: un servicio de Plane con el pedido cortado (lanzan `error?.response?.data`). Se muestra, no corta la prueba.
     checks["sin errores de JavaScript"] = not [e for e in errors if not e.endswith(": undefined")]
     b.close()
 

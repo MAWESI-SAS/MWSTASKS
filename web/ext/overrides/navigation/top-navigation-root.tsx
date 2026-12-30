@@ -8,10 +8,10 @@
  * Con el diseño nuevo (design/mode.ts) dibuja la banda en su lugar. Se descarga solo para quien lo usa. Si la banda
  * falla, la página vuelve sola al diseño de siempre y lo avisa.
  */
-import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { TopNavigationRoot as Upstream } from "@upstream/components/navigation/top-navigation-root";
 import { DesignBoundary } from "../../design/boundary";
-import { goNew, isNew, paint, takeFailure } from "../../design/mode";
+import { goNew, isNew, takeFailure } from "../../design/mode";
 import { tNow } from "../../i18n";
 import { TOAST_TYPE, setToast } from "../../plane";
 import { RunningTimer } from "../../worklog/running-timer";
@@ -36,15 +36,12 @@ const Classic = () => {
   );
 };
 
-const Next = () => {
-  useLayoutEffect(paint, []);
-  return (
-    <DesignBoundary escape>
-      <Suspense fallback={<div className="mw-band" aria-hidden="true" />}>
-        <TopBand />
-      </Suspense>
-    </DesignBoundary>
-  );
-};
+const Next = () => (
+  <DesignBoundary escape>
+    <Suspense fallback={<div className="mw-band" aria-hidden="true" />}>
+      <TopBand />
+    </Suspense>
+  </DesignBoundary>
+);
 
 export const TopNavigationRoot = isNew ? Next : Classic;

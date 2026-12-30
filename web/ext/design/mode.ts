@@ -5,7 +5,7 @@
  * Los dos diseños viven en la misma versión y cada persona usa uno. El de siempre ("classic") es el de por defecto.
  * Se cambia con la dirección (?diseno=nuevo o ?diseno=anterior) o con el botón "Diseño anterior", y queda guardado en
  * ese navegador. Se lee UNA vez al arrancar, antes de dibujar: cambiar de diseño siempre recarga la página, así no
- * queda nada del otro. Con "classic" no se carga ni se dibuja nada de ext/design.
+ * queda nada del otro. Con "classic" no se dibuja nada de ext/design ni se carga su código.
  */
 export type Design = "classic" | "new";
 type Box = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -41,9 +41,17 @@ export const settle = (asked: string | null, box: Box): Design => {
 };
 
 /** Todas las reglas de design.css cuelgan de este atributo: sin él, la página es la de siempre. Se pone antes de dibujar y
- * otra vez al montar la banda, porque React puede rearmar <html> al arrancar y perderlo. */
-export const paint = () => {
-  document.documentElement.dataset.mawesiDesign = "new";
+ * se cuida mientras la página vive, porque React puede rearmar <html> al arrancar y perderlo. */
+const paint = () => {
+  const mark = () => {
+    const root = document.documentElement;
+    if (!root) return;
+    if (root.dataset.mawesiDesign !== "new") root.dataset.mawesiDesign = "new";
+    watch.observe(root, { attributes: true, attributeFilter: ["data-mawesi-design"] });
+  };
+  const watch = new MutationObserver(mark);
+  watch.observe(document, { childList: true });
+  mark();
 };
 
 const read = (): Design => {

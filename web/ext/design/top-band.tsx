@@ -10,14 +10,6 @@ import { useEffect } from "react";
 import { observer } from "mobx-react";
 import { Link, useLocation, useParams } from "react-router";
 import useSWR from "swr";
-import { InboxOutline, LeftSidePaneOutline } from "@makeplane/propel/icons";
-import { TopNavPowerK } from "@/components/navigation";
-import { HelpMenuRoot } from "@/components/workspace/sidebar/help-section/root";
-import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
-import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
-import { useWorkspaceNotifications } from "@/hooks/store/notifications";
-import { useAppTheme } from "@/hooks/store/use-app-theme";
-import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { StarUsOnGitHubLink } from "../overrides/projects/star-us-link";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
@@ -25,6 +17,7 @@ import { EUserPermissions, EUserPermissionsLevel, Tooltip, useIssueDetail, usePr
 import { AlarmClock, BookOpen, House, Plus, RotateCcw, SquareKanban, Users } from "../ui/icons";
 import { RunningTimer } from "../worklog/running-timer";
 import { goBack } from "./mode";
+import { HelpMenuRoot, InboxOutline, LeftSidePaneOutline, TopNavPowerK, UserMenuRoot, WorkspaceMenuRoot, useAppTheme, useCommandPalette, useWorkspaceNotifications } from "./plane";
 
 const lastKey = (ws: string) => `mawesi_design_last_project:${ws}`;
 

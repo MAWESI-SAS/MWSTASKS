@@ -6,15 +6,14 @@
  * "Listas" abre el árbol Carpeta > Lista del menú lateral, con sus mismos menús "⋯".
  */
 import { useEffect, useState } from "react";
-import { Popover } from "@base-ui/react/popover";
 import { observer } from "mobx-react";
 import { Link, useLocation } from "react-router";
-import { useNavigationItems } from "@/components/navigation/use-navigation-items";
 import { ModuleTree } from "../folders/module-tree";
 import { useT } from "../i18n";
 import { EUserPermissionsLevel, useProject, useTranslation, useUserPermissions } from "../plane";
 import { useProjectItems } from "../projects/nav-items";
 import { ChevronDown } from "../ui/icons";
+import { Popover, useNavigationItems } from "./plane";
 
 type Props = { workspaceSlug: string; projectId: string };
 

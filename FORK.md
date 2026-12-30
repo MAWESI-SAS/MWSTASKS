@@ -140,7 +140,8 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 - `ext/nav.ts` agrega "Horas" a `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (arreglo exportado de Plane). Aparece
   en "More" (como Vistas/Análisis) y cada usuario puede fijarlo. El label no existe en el i18n de Plane: se muestra tal cual.
 
-Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único).
+Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único). Lo que usa nada más la banda nueva está en
+`web/ext/design/plane.ts`, para que no se descargue con el diseño de siempre.
 Íconos: **solo** de `web/ext/ui/icons.tsx` (dibujos de Lucide copiados). No importar `lucide-react`: la web de Plane v1.5 ya no
 lo trae.
 
@@ -181,8 +182,8 @@ Los dos diseños viven en la misma versión y cada navegador usa uno. **El de si
 | Dónde se guarda | `localStorage` (`mawesi_design`). Ni la base ni una versión nueva lo cambian |
 | Si la banda falla | `design/boundary.tsx` vuelve solo al de siempre y lo avisa. Si falla otra pieza, desaparece esa pieza |
 
-- `design/mode.ts` lee el diseño una sola vez, antes de dibujar. Cambiarlo siempre recarga la página: no queda nada del otro.
-- Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja ni se descarga nada nuevo.
+- `design/mode.ts` lee el diseño una sola vez, antes de dibujar. También cuida la marca en `<html>`: React la borra al arrancar. Cambiarlo siempre recarga la página: no queda nada del otro.
+- Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas o el recorrido.
 - El menú lateral arranca cerrado en el nuevo. Plane guarda eso en `app_sidebar_collapsed`, que es de los dos: se guarda el valor anterior y se devuelve al volver.
 - `design/top-band.tsx` reemplaza la barra de Plane con las piezas de Plane. Al actualizar, comparar con `components/navigation/top-navigation-root.tsx`: lo que Plane agregue ahí hay que sumarlo.
 - Recorrido (`design/trip.tsx`): `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/trip/` (`plane_mawesi/trip.py`). Sale del historial de Plane y de las horas; no guarda nada.
