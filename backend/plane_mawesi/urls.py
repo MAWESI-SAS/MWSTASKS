@@ -28,6 +28,7 @@ from plane_mawesi.views import sla as sl
 from plane_mawesi.views import table as tb
 from plane_mawesi.views import templates as tp
 from plane_mawesi.views import timers as tm
+from plane_mawesi.views import trip as tr
 from plane_mawesi.views import types as ty
 from plane_mawesi.views import wiki as wk
 from plane_mawesi.views import workload as wl
@@ -106,6 +107,7 @@ urlpatterns = tokens.with_tokens([
     path(f"api/mawesi/{PROJECT}/sla/", sl.SlaPolicyEndpoint.as_view(), name="mawesi-sla-policy"),
     path(f"api/mawesi/{PROJECT}/sla/issues/", sl.SlaBatchEndpoint.as_view(), name="mawesi-sla-batch"),
     path(f"api/mawesi/{ISSUE}/sla/", sl.IssueSlaEndpoint.as_view(), name="mawesi-sla-issue"),
+    path(f"api/mawesi/{ISSUE}/trip/", tr.IssueTripEndpoint.as_view(), name="mawesi-trip"),
     # Plantillas de tarea.
     path(f"api/mawesi/{PROJECT}/templates/", tp.TemplatesEndpoint.as_view(), name="mawesi-templates"),
     path(f"api/mawesi/{PROJECT}/templates/<uuid:template_id>/", tp.TemplateDetailEndpoint.as_view(), name="mawesi-template"),

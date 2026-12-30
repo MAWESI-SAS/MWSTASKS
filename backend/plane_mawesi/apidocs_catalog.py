@@ -179,6 +179,13 @@ CATALOG = {
                                    query=[IDS]),
     ("GET", I + "sla/"): op("SLA y tiempo en cada estado", "SLA de la tarea (o `null`) y horas hábiles en cada estado.",
                             MEMBERS),
+    ("GET", I + "trip/"): op(
+        "Recorrido de la tarea", "Por quiénes pasó, en orden: quién la creó, la recibió, le cambió el estado o le registró "
+        "horas. `minutes`: minutos hábiles de cada tramo. `agents`: empleados AI del proyecto.", MEMBERS,
+        resp={"segments": [{"user_id": "<uuid>", "state": "In Progress", "group": "started",
+                            "since": "2027-01-04T13:00:00Z", "until": "2027-01-04T17:30:00Z", "minutes": 270}],
+              "people": {"<uuid>": {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}},
+              "agents": ["<uuid>"], "day_minutes": 540}),
     # Plantillas, repetición, reglas
     ("GET", P + "templates/"): op("Plantillas de tarea", "", MEMBERS, resp=[TEMPLATE]),
     ("POST", P + "templates/"): op("Crear una plantilla", "Prioridades: urgent, high, medium, low, none.", MEMBERS,
