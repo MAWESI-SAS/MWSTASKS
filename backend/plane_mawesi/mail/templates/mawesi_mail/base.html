@@ -1,0 +1,27 @@
+{% load mawesi_mail %}{# Copyright (c) 2026-present MAWESI S.A.S. — AGPL-3.0-only #}
+{# Tablas y estilos en cada elemento: Outlook para Windows no entiende otra cosa. #}
+<!doctype html>
+<html lang="{% mail_language %}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+{% block subject %}{% endblock %}
+</head>
+<body style="margin:0;padding:0;background:#eef0f7;">
+<div style="display:none;max-height:0;overflow:hidden;">{% block preview %}{% endblock %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef0f7">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+<tr><td bgcolor="#213062" style="background-color:#213062;background-image:linear-gradient(120deg,#1f2d5a 0%,#213062 45%,#64459a 100%);padding:18px 32px;font-family:'Segoe UI',Arial,sans-serif;font-size:18px;line-height:24px;font-weight:600;color:#ffffff;">MWSTASKS <span style="font-size:13px;font-weight:400;color:#d5d3ec;">by MAWESI</span></td></tr>
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:32px;font-family:'Segoe UI',Arial,sans-serif;font-size:16px;line-height:25px;color:#1d2440;">
+{% block body %}{% endblock %}
+</td></tr>
+<tr><td style="padding:20px 32px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:20px;color:#5a617c;">
+{% block footer %}{% if email %}{% t "footer.sent_to" email=email %} {% endif %}{% block ignore %}{% t "footer.ignore" %}{% endblock %}{% endblock %}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

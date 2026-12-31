@@ -1,0 +1,10 @@
+{% extends "mawesi_mail/base.html" %}{% load mawesi_mail %}
+{# Plane no le pasa a esta plantilla quién la recibe: van los dos idiomas. #}
+{% block subject %}{% t "test.subject" "es" as es %}{% t "test.subject" "en" as en %}{% with es|add:" / "|add:en as line %}{% subject line %}{% endwith %}{% endblock %}
+{% block preview %}{% t "test.body" "es" %}{% endblock %}
+{% block body %}
+{% t "test.subject" "es" as title %}{% include "mawesi_mail/title.html" %}
+<p style="margin:0;">{% t "test.body" "es" %}</p>
+<p style="margin:20px 0 0;color:#5a617c;" lang="en">{% t "test.subject" "en" %}. {% t "test.body" "en" %}</p>
+{% endblock %}
+{% block footer %}{% endblock %}

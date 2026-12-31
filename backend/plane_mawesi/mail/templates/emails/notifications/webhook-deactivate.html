@@ -1,0 +1,8 @@
+{% extends "mawesi_mail/base.html" %}{% load mawesi_mail %}
+{% block subject %}{% t "webhook.subject" as line %}{% subject line %}{% endblock %}
+{% block preview %}{% t "webhook.body" %}{% endblock %}
+{% block body %}
+{% t "webhook.subject" as title %}{% include "mawesi_mail/title.html" %}
+<p style="margin:0;">{% t "webhook.body" %}</p>
+{% t "webhook.button" as label %}{% include "mawesi_mail/button.html" with url=webhook_url %}
+{% endblock %}

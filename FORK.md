@@ -231,6 +231,14 @@ Login con Microsoft (`plane_mawesi/auth/`): `MicrosoftOAuthProvider` hereda `pla
 `/auth/microsoft/` y `/auth/microsoft/callback/`, antes de las de Plane. Config solo por env (`MICROSOFT_*`), sin UI en god-mode.
 `Account.provider="microsoft"` no está en `PROVIDER_CHOICES` de Plane (Django no lo valida en DB). Contrato: `test_molde_oauth_para_microsoft`.
 
+Correos (`plane_mawesi/mail/`): `own_mail()` pone `mail/templates` primero en `TEMPLATES[0]["DIRS"]`, con una plantilla del
+mismo nombre por cada una de `templates/emails/` de Plane, y `EMAIL_BACKEND` pasa a `plane_mawesi.mail.backend.EmailBackend`
+(SMTP de Django), que pone el asunto porque Plane lo trae escrito en cada tarea. Dependen de: los nombres de esas plantillas,
+los datos que recibe cada una, el formato de `create_payload` (avisos de una tarea), que ningún `get_connection()` elija otro
+backend, y los dos asuntos que Plane manda sin plantilla (exportación y correo de prueba). Idioma: `Profile.language` de quien
+recibe; sin perfil, español. El asunto de los avisos de una tarea es el de Plane, para no cortar los hilos. Contrato:
+`test_mail.py::TestContratoConPlane`.
+
 Token personal en toda la API (`tokens.py`): `with_tokens()` copia `plane.urls.urlpatterns` (recorre los `URLResolver`) y
 vuelve a crear con `as_view(**initkwargs)` cada vista de `/api/…` y `/api/mawesi/…` que acepta sesión, con
 `authentication_classes = [TokenAuthentication, …las de Plane]` y `throttle_classes += ApiKeyRateThrottle`. No toca

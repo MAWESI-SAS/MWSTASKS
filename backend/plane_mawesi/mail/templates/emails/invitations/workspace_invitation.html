@@ -1,0 +1,8 @@
+{% extends "mawesi_mail/base.html" %}{% load mawesi_mail %}
+{% block subject %}{% if first_name %}{% t "invite.title" who=first_name place=workspace_name as title %}{% else %}{% t "invite.title_anon" place=workspace_name as title %}{% endif %}{% t "invite.subject" title=title as line %}{% subject line %}{% endblock %}
+{% block preview %}{% t "invite.workspace" %}{% endblock %}
+{% block body %}
+{% if first_name %}{% t "invite.title" who=first_name place=workspace_name as title %}{% else %}{% t "invite.title_anon" place=workspace_name as title %}{% endif %}{% include "mawesi_mail/title.html" %}
+<p style="margin:0;">{% t "invite.workspace" %}</p>
+{% t "invite.button" as label %}{% include "mawesi_mail/button.html" with url=abs_url %}
+{% endblock %}

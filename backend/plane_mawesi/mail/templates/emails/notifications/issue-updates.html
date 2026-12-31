@@ -1,0 +1,19 @@
+{% extends "mawesi_mail/base.html" %}{% load mawesi_mail %}
+{# Sin `{% subject %}`: el asunto de Plane ya es "<código> <título>", y así los avisos de una tarea quedan en el mismo hilo. #}
+{% block preview %}{% headline data comments %}{% if comments %}: {% comment_text comments.0.actor_comments.new_value.0 as text %}{{ text|truncatechars:140 }}{% endif %}{% endblock %}
+{% block body %}
+<p style="margin:0 0 4px;font-size:14px;line-height:21px;color:#5a617c;"><a href="{{ project_url }}" style="color:#5a617c;text-decoration:none;">{{ project }}</a></p>
+<h1 style="margin:0 0 8px;font-family:'Segoe UI',Arial,sans-serif;font-size:22px;line-height:29px;font-weight:600;color:#1f2d5a;"><a href="{{ issue_url }}" style="color:#1f2d5a;text-decoration:none;">{{ issue.issue_identifier }} {{ issue.name }}</a></h1>
+{% by_person data comments as people %}{% if people|length > 1 %}<p style="margin:0;">{% headline data comments %}.</p>
+{% endif %}{% for one in people %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0;"><tr>
+{% include "mawesi_mail/person.html" with person=one.person %}
+<td valign="top" style="font-family:'Segoe UI',Arial,sans-serif;font-size:16px;line-height:25px;color:#1d2440;"><strong style="font-weight:600;">{% person_name one.person %}</strong>
+{% for html in one.comments %}<div style="margin:4px 0 8px;">{% comment_text html as text %}{{ text|lines }}</div>
+{% endfor %}{% for row in one.rows %}<div style="margin:4px 0 0;"><span style="color:#5a617c;">{{ row.label }}:</span> {% if row.old %}<span style="color:#5a617c;">{{ row.old }} →</span> {% endif %}{% if row.new %}<strong style="font-weight:600;">{{ row.new }}</strong>{% endif %}{% if row.new and row.removed %}, {% endif %}{{ row.removed }}</div>
+{% endfor %}</td>
+</tr></table>
+{% endfor %}
+{% t "task.button" as label %}{% include "mawesi_mail/button.html" with url=issue_url %}
+{% endblock %}
+{% block footer %}{% t "footer.sent_to" email=receiver.email %} {% t "task.why" %} <a href="{{ user_preference }}" style="color:#4b3a8c;">{% t "task.preferences" %}</a>{% endblock %}

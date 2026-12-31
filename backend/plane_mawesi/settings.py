@@ -35,3 +35,8 @@ _common = MIDDLEWARE.index("django.middleware.common.CommonMiddleware")
 MIDDLEWARE = [*MIDDLEWARE[:_common], "plane_mawesi.slashes.SlashlessApiMiddleware", *MIDDLEWARE[_common:]]
 REST_FRAMEWORK = {**REST_FRAMEWORK, "DEFAULT_SCHEMA_CLASS": "plane_mawesi.apidocs.SafeAutoSchema"}  # noqa: F405
 from plane_mawesi.apidocs_settings import SPECTACULAR_SETTINGS  # noqa: E402,F401
+
+# Correos con la marca y los textos de MWSTASKS (ver mail/__init__.py).
+from plane_mawesi.mail import BACKEND as EMAIL_BACKEND, own_mail  # noqa: E402,F401
+
+TEMPLATES = own_mail(TEMPLATES)  # noqa: F405
