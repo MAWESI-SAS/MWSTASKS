@@ -176,9 +176,17 @@ with sync_playwright() as p:
     undo()
     ok("deshacer borra el comentario y vuelve el estado", lambda: expect(row("back")).to_have_count(1) or soon(lambda: state("back") == "In Review" and not any("8:00" in c for c in comments("back"))))
 
-    # ---- La tarea cambió mientras se leía
+    # ---- La tarea cambió mientras se leía: primero un comentario nuevo del empleado AI, después el estado
     row("ok").click()
     pane.get_by_role("button", name="Aprobar", exact=True).wait_for()
+    more = subprocess.run(["docker", "exec", "-i", API_CONTAINER, "python", "manage.py", "shell", "-c", f"""
+from plane.db.models import Issue, IssueComment, User
+i = Issue.objects.get(pk="{ids['ok']}")
+IssueComment.objects.create(issue=i, project_id=i.project_id, workspace_id=i.workspace_id, actor=User.objects.get(email="codigo.ai@mawesi.local"), comment_html="<p>Encontré un error: todavía no la aprueben.</p>")"""], capture_output=True, text=True)
+    assert more.returncode == 0, more.stderr[-400:]
+    press("Aprobar")
+    ok("con un comentario sin leer no aprueba: avisa y lo muestra", lambda: expect(toast(f"{key['ok']} cambió mientras la leías")).to_be_visible() or expect(pane).to_contain_text("todavía no la aprueben") or state("ok") == "In Review")
+    pg.wait_for_timeout(500)
     call("PATCH", f"{A}/issues/{ids['ok']}/", {"state_id": next(k for k, v in states.items() if v == "Done")})
     press("Aprobar")
     ok("si cambió mientras tanto, avisa y no la pisa", lambda: expect(toast(f"{key['ok']} cambió mientras la leías")).to_be_visible() or state("ok") == "Done")

@@ -19,6 +19,9 @@ const comments = new IssueCommentService();
 // Los servicios de Plane rechazan con el cuerpo de la respuesta, sin el resto del error.
 const reason = (err: unknown, fallback: string) => apiError({ response: { data: err } }, fallback);
 
+/** Lo que la persona tenía a la vista al decidir: en qué estado está, de quién es y qué fue lo último que se dijo. */
+const seenOf = (i: TItem) => JSON.stringify([i.state_id, i.assignee_ids, i.comment?.id]);
+
 /** `reload` trae la lista de nuevo y la devuelve. Cada acción dice si se hizo. */
 export const useActions = (ws: string, reload: () => Promise<TWaiting | undefined>) => {
   const t = useT();
@@ -37,12 +40,12 @@ export const useActions = (ws: string, reload: () => Promise<TWaiting | undefine
     await reload();
   };
 
-  /** `fixed`: la acción pisa el estado o los responsables, así que antes comprueba que nadie los haya cambiado. */
+  /** `fixed`: la acción decide sobre lo que se leyó y pisa el estado o los responsables: antes comprueba que todo siga igual. */
   const run = async (item: TItem, fixed: boolean, work: () => Promise<TDone>): Promise<boolean> => {
     try {
       if (fixed) {
         const now = (await reload())?.items.find((i) => keyOf(i) === keyOf(item));
-        if (now?.state_id !== item.state_id || String(now?.assignee_ids) !== String(item.assignee_ids)) {
+        if (!now || seenOf(now) !== seenOf(item)) {
           setToast({ type: TOAST_TYPE.WARNING, title: t("waiting.changed").replace("{key}", item.key) });
           return false;
         }

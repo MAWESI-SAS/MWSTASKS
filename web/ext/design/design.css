@@ -876,7 +876,7 @@
     outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
-  @media (max-width: 1240px) {
+  @media (max-width: 1300px) {
     .mw-back span,
     .mw-new span {
       display: none;
@@ -893,6 +893,17 @@
     }
     .mw-nav a {
       padding-inline: 10px;
+    }
+  }
+  @media (min-width: 1001px) and (max-width: 1100px) {
+    .mw-ws {
+      max-width: 140px;
+    }
+    .mw-nav {
+      margin-inline: 2px;
+    }
+    .mw-nav a {
+      padding-inline: 7px;
     }
   }
   @media (max-width: 1000px) {
@@ -930,7 +941,7 @@
     .mw-count {
       position: absolute;
       top: 0;
-      left: calc(50% + 6px);
+      right: max(0px, calc(50% - 31px));
       min-width: 18px;
       margin: 0;
       padding-inline: 5px;
@@ -954,7 +965,7 @@
       display: none;
     }
   }
-  @media (max-width: 1180px) {
+  @media (max-width: 1320px) {
     .mw-band:has(> .mw-timer) {
       flex-wrap: wrap;
       padding-block: 8px;
@@ -969,7 +980,7 @@
       margin-left: auto;
     }
   }
-  @media (min-width: 1001px) and (max-width: 1180px) {
+  @media (min-width: 1001px) and (max-width: 1320px) {
     .mw-band:has(> .mw-timer) .mw-search {
       flex: 1 1 36px;
       max-width: 300px;
