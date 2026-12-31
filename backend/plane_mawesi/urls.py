@@ -31,6 +31,7 @@ from plane_mawesi.views import templates as tp
 from plane_mawesi.views import timers as tm
 from plane_mawesi.views import trip as tr
 from plane_mawesi.views import types as ty
+from plane_mawesi.views import waiting as wt
 from plane_mawesi.views import wiki as wk
 from plane_mawesi.views import workload as wl
 from plane_mawesi.views import worklogs as w
@@ -100,6 +101,7 @@ urlpatterns = tokens.with_tokens([
     *_routes("api/v1/mawesi/", w.IssueWorklogsKeyEndpoint, w.WorklogDetailKeyEndpoint, w.WorklogTotalsKeyEndpoint, w.WorklogReportKeyEndpoint, w.WorklogSummaryKeyEndpoint, "-key"),
     path(f"api/mawesi/{PROJECT}/table/", tb.ProjectTableEndpoint.as_view(), name="mawesi-table"),
     path("api/mawesi/workspaces/<str:slug>/home/", hm.HomeEndpoint.as_view(), name="mawesi-home"),
+    path("api/mawesi/workspaces/<str:slug>/waiting/", wt.WaitingEndpoint.as_view(), name="mawesi-waiting"),
     path("api/mawesi/workspaces/<str:slug>/wiki/", wk.WikiEndpoint.as_view(), name="mawesi-wiki"),
     path("api/mawesi/workspaces/<str:slug>/pages/convert/", pg.PageConvertEndpoint.as_view(), name="mawesi-page-convert"),
     # Carga de trabajo por persona y día, de todos los proyectos (la vista Workload de ClickUp).

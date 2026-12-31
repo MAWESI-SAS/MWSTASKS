@@ -14,6 +14,7 @@ from plane.db.models import Issue, IssueActivity, ModuleIssue, ProjectMember, Wo
 from plane_mawesi.models import Worklog
 
 ACTIVITY_FIELD = "worklog"
+READ_ROLES = (ROLE.ADMIN.value, ROLE.MEMBER.value)
 
 
 def project_role(user, slug: str, project_id) -> Optional[int]:
@@ -26,6 +27,18 @@ def project_role(user, slug: str, project_id) -> Optional[int]:
     if WorkspaceMember.objects.filter(member=user, workspace__slug=slug, role=ROLE.ADMIN.value, is_active=True).exists():
         return ROLE.ADMIN.value
     return pm
+
+
+def works_in(user, slug: str) -> bool:
+    """¿Es admin o miembro del workspace? Un invitado no."""
+    return WorkspaceMember.objects.filter(member=user, workspace__slug=slug, is_active=True, role__in=READ_ROLES).exists()
+
+
+def readable_projects(user, slug: str) -> list:
+    """Los proyectos vivos donde ve todas las tareas: es admin o miembro, no invitado."""
+    return list(ProjectMember.objects.filter(
+        member=user, workspace__slug=slug, is_active=True, role__in=READ_ROLES,
+        project__archived_at__isnull=True, project__deleted_at__isnull=True).values_list("project_id", flat=True))
 
 
 def get_issue(slug: str, project_id, issue_id) -> Optional[Issue]:
