@@ -14,7 +14,8 @@ import { StarUsOnGitHubLink } from "../overrides/projects/star-us-link";
 import { useT } from "../i18n";
 import type { TKey } from "../i18n";
 import { EUserPermissions, EUserPermissionsLevel, Tooltip, useIssueDetail, useProject, useTranslation, useUserPermissions } from "../plane";
-import { AlarmClock, BookOpen, House, Plus, RotateCcw, SquareKanban, Users } from "../ui/icons";
+import { AlarmClock, BookOpen, House, Inbox as Tray, Plus, RotateCcw, SquareKanban, Users } from "../ui/icons";
+import { useWaitingCount } from "../waiting/use-waiting";
 import { RunningTimer } from "../worklog/running-timer";
 import { goBack } from "./mode";
 import { ThemeButton } from "./theme-button";
@@ -75,8 +76,11 @@ const TopBand = observer(function TopBand() {
   const last = useLastProject(ws);
   const works = allowPermissions([EUserPermissions.ADMIN, EUserPermissions.MEMBER], EUserPermissionsLevel.WORKSPACE);
 
-  const links: Array<{ key: TKey; to: string; icon: typeof House; on: boolean; member?: boolean }> = [
+  const waiting = useWaitingCount(ws, works);
+
+  const links: Array<{ key: TKey; to: string; icon: typeof House; on: boolean; member?: boolean; count?: number }> = [
     { key: "design.home", to: `/${ws}/`, icon: House, on: pathname.replace(/\/$/, "") === `/${ws}` },
+    { key: "nav.waiting", to: `/${ws}/mawesi/te-toca/`, icon: Tray, on: pathname.includes("/mawesi/te-toca"), member: true, count: waiting },
     { key: "design.project", to: last ? `/${ws}/projects/${last}/issues/` : `/${ws}/projects/`, icon: SquareKanban, on: !!projectId || !!workItem || pathname.endsWith("/projects/") },
     { key: "nav.hours", to: `/${ws}/mawesi/horas/`, icon: AlarmClock, on: pathname.includes("/mawesi/horas"), member: true },
     { key: "design.workload", to: `/${ws}/mawesi/carga/`, icon: Users, on: pathname.includes("/mawesi/carga"), member: true },
@@ -100,10 +104,11 @@ const TopBand = observer(function TopBand() {
       <nav className="mw-nav" aria-label={t("design.nav")}>
         {links
           .filter((l) => works || !l.member)
-          .map(({ key, to, icon: Glyph, on }) => (
+          .map(({ key, to, icon: Glyph, on, count = 0 }) => (
             <Link key={key} to={to} aria-current={on ? "page" : undefined}>
               <Glyph className="mw-nav-icon" aria-hidden="true" />
               {t(key)}
+              {count > 0 && <span className="mw-count">{count > 99 ? "99+" : count}</span>}
             </Link>
           ))}
       </nav>

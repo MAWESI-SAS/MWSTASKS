@@ -264,6 +264,19 @@ CATALOG = {
               "people": {UUID2: {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}},
               "mine": [{"id": UUID, "key": "CON-12", "name": "Revisar el contrato", "group": "started", "project": "Contratos",
                         "state": "En curso", "priority": "high", "target_date": "2027-01-04"}], "mine_total": 1}),
+    ("GET", W + "waiting/"): op(
+        "Lo que espera por quien llama", "La pantalla \"Te toca\", de los proyectos donde es miembro. `group`: `ask` (la "
+        "mencionaron y no comentó después), `review` (en revisión, a su nombre y con el último comentario de un empleado AI), "
+        "`due` (a su nombre y vencida) o `free` (en revisión y sin una persona responsable). `old`: de hace más de 30 días; no "
+        "entra en `counts`. `approve` y `send_back`: el estado al que pasa cada acción, o `null` si el proyecto no lo tiene.",
+        MEMBERS, query=[("only", "`counts`: solo los contadores.", False)],
+        resp={"counts": {"mine": 1, "free": 0},
+              "items": [{"group": "review", "old": False, "id": UUID, "name": "Revisar el contrato", "key": "CON-12",
+                         "project_id": UUID, "project": "Contratos", "state_id": UUID, "state": "En revisión",
+                         "target_date": None, "assignee_ids": [UUID],
+                         "comment": {"id": UUID, "actor": UUID2, "created_at": "2026-12-30T15:00:00Z"},
+                         "approve": {"id": UUID, "name": "Aprobada"}, "send_back": {"id": UUID, "name": "En curso"}}],
+              "people": {UUID2: {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}}}),
     ("GET", W + "wiki/"): op("Buscar en la Wiki", "Páginas de todos los proyectos de quien llama. Ignora tildes.",
                              MEMBERS, query=[("q", "Texto a buscar.", False)]),
     ("POST", W + "pages/convert/"): op(

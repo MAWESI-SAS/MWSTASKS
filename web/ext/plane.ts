@@ -8,7 +8,7 @@
 import * as PlaneI18n from "@plane/i18n";
 
 export { Button, IconButton, Input, TOAST_TYPE, TextArea, Tooltip } from "./plane-ui";
-export { setToast } from "@plane/blocks/toast";
+export { dismissToast, setToast } from "@plane/blocks/toast";
 export { Breadcrumbs } from "@plane/blocks/breadcrumb";
 export { Header } from "@plane/blocks/layout";
 export { Icon } from "@makeplane/propel/components/icon";
@@ -51,6 +51,7 @@ export { StateSelect } from "@/components/dropdowns/state/state-select";
 export { PrioritySelect } from "@/components/dropdowns/priority/priority-select";
 export { DateSelect } from "@plane/blocks/property-select";
 export { IssueService } from "@/services/issue/issue.service";
+export { IssueCommentService } from "@/services/issue/issue_comment.service";
 export { ModuleService } from "@/services/module.service";
 export { getDate, getFileURL, renderFormattedPayloadDate } from "@plane/utils";
 export { useLocalStorage } from "@plane/hooks";

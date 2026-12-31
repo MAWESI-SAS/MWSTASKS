@@ -17,7 +17,7 @@ from plane_mawesi.responses import fixed_error
 from plane_mawesi.serializers import PropertySerializer
 
 FORBIDDEN = fixed_error("No tienes permiso para esto.", status.HTTP_403_FORBIDDEN)
-READ_ROLES = (ROLE.ADMIN.value, ROLE.MEMBER.value)
+READ_ROLES = services.READ_ROLES
 DUPLICATE = fixed_error("Ya existe un campo con ese nombre en el proyecto.", status.HTTP_400_BAD_REQUEST)
 
 

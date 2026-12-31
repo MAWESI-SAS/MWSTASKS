@@ -28,7 +28,7 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 | `components/issues/attachment/attachment-list-item` | `overrides/issues/attachment-list-item.tsx`: imágenes en miniatura (`detail/attachment-tile.tsx`), que se abren en grande sin salir de la tarea; lo demás, y la imagen que no se puede dibujar, como lo muestra Plane. Es el archivo original (`loading="lazy"`): Plane no guarda versiones chicas |
 | `components/issues/issue-detail-widgets/attachments/root` | `overrides/issues/attachments-collapsible.tsx`: un bloque con nombre adonde llega el enlace |
 | `components/issues/issue-detail/issue-activity/activity/activity-list` | `overrides/issues/activity-list.tsx`: pinta `field="worklog"`; el resto lo pinta Plane (que devuelve `null` para campos desconocidos) |
-| `components/workspace/sidebar/helper` | `overrides/workspace/sidebar-helper.tsx`: íconos de los ítems `mawesi_worklogs` (reloj), `mawesi_wiki` (libro) y `mawesi_workload` (personas); re-exporta todo lo demás |
+| `components/workspace/sidebar/helper` | `overrides/workspace/sidebar-helper.tsx`: íconos de los ítems `mawesi_waiting` (bandeja), `mawesi_worklogs` (reloj), `mawesi_wiki` (libro) y `mawesi_workload` (personas); re-exporta todo lo demás |
 | `components/navigation/top-navigation-root` | `overrides/navigation/top-navigation-root.tsx`: envuelve la barra superior en `.mawesi-topbar` (`display: contents`, sin cambiar el layout) para pintarla en blanco sobre el gradiente. Con el diseño nuevo dibuja `design/top-band.tsx` en su lugar |
 | `components/core/app-header` | `overrides/core/app-header.tsx`: diseño nuevo: el encabezado de cada pantalla es parte de la banda y, dentro de un proyecto, lleva sus secciones como pestañas (`design/project-tabs.tsx`, con la lista de Plane `use-navigation-items`). Diseño de siempre: el de Plane tal cual |
 | `components/home/root` | `overrides/home/root.tsx`: diseño nuevo: mapa de tareas y "Tus tareas" alrededor del Inicio de Plane (ver "Diseño nuevo"). Con el de siempre devuelve el de Plane sin envolver |
@@ -138,11 +138,12 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
   cambio optimista pero su aviso es genérico.
 - `ext/nav.ts` agrega "Campos", "SLA", "Plantillas", "Reglas" y "Tablero" a `GROUPED_PROJECT_SETTINGS[WORK_STRUCTURE]`, `PROJECT_SETTINGS_FLAT_MAP` y
   `PROJECT_SETTINGS_ICONS` (objetos exportados de Plane, mutables).
-- `ext/nav.ts` agrega "Horas" a `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (arreglo exportado de Plane). Aparece
+- `ext/nav.ts` agrega "Te toca", "Horas", "Wiki" y "Carga de trabajo" a `WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS` (arreglo exportado de Plane). Aparecen
   en "More" (como Vistas/Análisis) y cada usuario puede fijarlo. El label no existe en el i18n de Plane: se muestra tal cual.
 
 Imports de Plane desde ext/: **solo** en `web/ext/plane.ts` (adaptador único). Lo que usa nada más la banda nueva está en
-`web/ext/design/plane.ts`, para que no se descargue con el diseño de siempre.
+`web/ext/design/plane.ts`, para que no se descargue con el diseño de siempre. Y lo que usa solo "Te toca" (el editor de los
+comentarios), en `web/ext/waiting/plane.ts`, por lo mismo.
 Íconos: **solo** de `web/ext/ui/icons.tsx` (dibujos de Lucide copiados). No importar `lucide-react`: la web de Plane v1.5 ya no
 lo trae.
 
@@ -190,11 +191,32 @@ Los dos diseños viven en la misma versión y cada navegador usa uno. **El de si
 - El menú lateral arranca cerrado en el nuevo. Plane guarda eso en `app_sidebar_collapsed`, que es de los dos: se guarda el valor anterior y se devuelve al volver.
 - `design/top-band.tsx` reemplaza la barra de Plane con las piezas de Plane. Al actualizar, comparar con `components/navigation/top-navigation-root.tsx`: lo que Plane agregue ahí hay que sumarlo.
 - Tema claro u oscuro (`design/theme-button.tsx`): un botón de la banda que cambia sin recargar. Guarda en el perfil con `updateUserTheme` de Plane, igual que Preferencias, donde siguen "Preferencia del sistema" y los demás temas. `next-themes` y `PriorityIcon` entran por `design/plane.ts`.
-- Al sumar un control a la banda, mirar el celular: con el cronómetro prendido hay uno más y no puede quedar afuera el botón para volver. La E2E mide 12 anchos.
+- Al sumar un control a la banda, mirar el celular: con el cronómetro prendido hay uno más y no puede quedar afuera el botón para volver. La E2E mide 14 anchos, en los dos idiomas y con el contador de "Te toca" puesto.
 - Inicio (`overrides/home/root.tsx`, `design/home-view.tsx`): arriba, un mapa con las tareas que se movieron en los últimos 7 días hábiles y por quién pasaron; abajo, "Tus tareas" y el Inicio de Plane completo, sin su saludo. Si lo nuestro falla, queda el de Plane. `GET /api/mawesi/workspaces/<slug>/home/` (`plane_mawesi/home.py`), de solo lectura y solo con los proyectos de quien llama. "Quién la tuvo" es quien hizo lo último en la tarea, no su responsable: muchas no tienen. La hoja de estilos apunta a clases de Plane en `.mw-home-plane` (saludo, títulos y bloques vacíos): mirarlo al actualizar.
 - Recorrido (`design/trip.tsx`): `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/trip/` (`plane_mawesi/trip.py`). Sale del historial de Plane y de las horas; no guarda nada.
 - "Pasar a…" (`design/pass-dialog.tsx`) usa las acciones de Plane para responsables y comentarios: historial, avisos y permisos son los de siempre.
 - E2E `web/e2e/design.py`.
+
+## Te toca (`ext/waiting/`, `plane_mawesi/waiting.py`)
+
+`/<workspace>/mawesi/te-toca/`: lo que espera por la persona en todos sus proyectos, para leerlo y resolverlo sin abrir cada
+tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas esperan. No guarda nada ni agrega tablas.
+
+| Grupo | Cuándo aparece | Cuándo se va |
+|---|---|---|
+| Te preguntaron | Alguien te mencionó en un comentario de una tarea abierta y no comentaste después | Al comentar |
+| Para aprobar | Está en revisión, el último comentario es de un empleado AI y eres responsable | Al cambiar de estado, o si comenta una persona |
+| Vencidas | Está a tu nombre, abierta, y su fecha ya pasó | Al cambiar la fecha o cerrarla |
+| Sin dueño | Como "Para aprobar", pero ninguna persona del proyecto es responsable. La ve todo el proyecto | Cuando alguien la toma |
+
+- Lo de hace más de 30 días va aparte, cerrado, y no cuenta.
+- Los estados se reconocen por el nombre, en español o inglés (`REVIEW`, `APPROVED` y `PROGRESS` en `waiting.py`). Si el proyecto no tiene uno para lo aprobado o para devolver, esa acción no aparece.
+- `GET /api/mawesi/workspaces/<slug>/waiting/`, de solo lectura y solo con los proyectos donde quien llama es miembro. `?only=counts` da el número de la banda, que se pide cada 2 minutos. No manda el texto de los comentarios: la pantalla pide a Plane el que se está leyendo, con los permisos de Plane.
+- Las menciones se buscan en el HTML del comentario (`entity_identifier="<id>"`): Plane no las guarda en `issue_mentions` cuando vienen de un comentario. Contrato: `test_waiting.py::test_plane_guarda_la_mencion_como_la_buscamos`.
+- Las acciones (`waiting/use-actions.ts`) usan los servicios de Plane (`IssueService`, `IssueCommentService`) y no sus stores, que esperan tener la tarea cargada. Antes de cambiar el estado o los responsables se comprueba que la tarea siga igual, también su último comentario: si llegó uno nuevo, se avisa y no se aprueba lo que nadie leyó. "Devolver" comenta primero y después cambia el estado; si el servidor frena el cambio, borra el comentario.
+- Un aviso con "Deshacer" va siempre por `ui/undo-toast.ts`: Plane no cierra el aviso al usar su botón, y un segundo clic repetiría los pedidos.
+- El comentario se muestra con `LiteTextEditor` de Plane en solo lectura, uno a la vez: cada uno es un editor entero.
+- E2E `web/e2e/waiting.py`.
 
 ## Backend
 

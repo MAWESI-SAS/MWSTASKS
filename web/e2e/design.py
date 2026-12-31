@@ -66,8 +66,9 @@ with sync_playwright() as p:
     cx = b.new_context(viewport={"width": 1440, "height": 900})
     pg = cx.new_page()
     errors = []
-    # El 418 lo da Plane en cada carga, también con el diseño de siempre: React rearma la página al arrancar.
-    pg.on("pageerror", lambda e: None if "#418" in str(e) else errors.append(f"después de «{list(checks)[-1:]}»: {str(e)[:200]}"))
+    # El 418 lo da Plane en cada carga, también con el diseño de siempre: React rearma la página al arrancar. Y "undefined" es
+    # un pedido de Plane que el navegador cortó al cambiar de página (sus servicios rechazan con la respuesta, y no hubo).
+    pg.on("pageerror", lambda e: None if "#418" in str(e) or str(e) == "undefined" else errors.append(f"después de «{list(checks)[-1:]}»: {str(e)[:200]}"))
     # Dice en qué pantalla quedó una promesa sin atender.
     pg.on("console", lambda m: print(m.text) if m.text.startswith("[sin atender]") else None)
     pg.add_init_script("addEventListener('unhandledrejection', (e) => console.warn('[sin atender]', location.pathname, String(e.reason)))")
@@ -130,10 +131,10 @@ with sync_playwright() as p:
     target = line.get_attribute("href")
     line.click()
     ok("un nombre del mapa abre su tarea", lambda: expect(pg).to_have_url(re.compile(re.escape(target))))
-    call("DELETE", f"{A}/issues/{first['id']}/")
 
     # ---- Banda y menú lateral
     go(pg, HOME)
+    call("DELETE", f"{A}/issues/{first['id']}/")  # ya fuera de su pantalla: si no, los pedidos en curso dan 404
     ok("al recargar sigue el diseño nuevo", lambda: expect(band).to_be_visible())
     ok("en vez de la barra de siempre", lambda: expect(topbar).to_have_count(0))
     ok("el menú lateral arranca cerrado", lambda: expect(side).to_have_attribute("aria-hidden", "true"))
@@ -204,6 +205,7 @@ with sync_playwright() as p:
     ok("la nota queda como comentario, sin interpretar etiquetas", lambda: soon(lambda: notes() == ["<p>Falta &lt;b&gt;probar&lt;/b&gt;</p><p>en el celular</p>"]))
     ok("ahora el botón dice Pasar", lambda: expect(pg.locator("[data-mawesi=design-pass]")).to_have_text("Pasar a…"))
     pg.get_by_role("button", name="Deshacer", exact=True).click()
+    ok("el aviso se cierra al deshacer: no se puede dos veces", lambda: expect(pg.get_by_role("button", name="Deshacer", exact=True)).to_have_count(0, timeout=3000))
     ok("Deshacer devuelve los responsables y borra la nota", lambda: soon(lambda: call("GET", f"{I}/")["data"]["assignee_ids"] == [] and notes() == []))
     trip.locator(".mw-leg").first.click()
     ok("tocar el recorrido abre la lista de pasos", lambda: expect(pg.locator("[data-mawesi=design-trip-list] li").first).to_be_visible())
@@ -259,17 +261,40 @@ with sync_playwright() as p:
     ok("celular: nada se sale de la pantalla", lambda: ph.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
     ok("celular: el menú de la persona se ve entero", lambda: ph.evaluate("() => { const r = document.querySelector('.mw-tools > :last-child').getBoundingClientRect(); return r.right <= innerWidth && r.width > 0; }"))
     ph.screenshot(path=f"{OUT}/diseno-celular.png")
-    # Con el cronómetro la banda tiene un control más: el botón para volver tiene que seguir a la vista en todo ancho.
+    # Con el cronómetro la banda tiene un control más y, si algo espera, el contador de "Te toca": el botón para volver tiene
+    # que seguir a la vista en todo ancho. En los dos idiomas, porque los nombres no miden lo mismo.
+    pg.route(re.compile(r"/waiting/\?only=counts"), lambda r: r.fulfill(json={"counts": {"mine": 120, "free": 0}}))
     call("POST", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/timer/start/", {})
-    go(pg, HOME)
-    expect(timer).to_be_visible()
-    cut = []
-    for width in (320, 360, 384, 390, 640, 768, 1001, 1100, 1181, 1241, 1366, 1440):
-        pg.set_viewport_size({"width": width, "height": 844})
-        pg.wait_for_timeout(150)
-        cut += pg.evaluate("""() => [...document.querySelectorAll('[data-mawesi=design-band] :is(a, button)')].map((e) => [innerWidth, e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()])
-          .filter(([, , r]) => r.width && (r.right > innerWidth + 0.5 || r.left < -0.5)).map(([w, name]) => `${w}: ${name}`)""")
-    ok(f"con el cronómetro, ningún control sale de la banda {cut or ''}", lambda: not cut)
+    cut, over = [], []
+    timing = re.compile(r"/timer/")
+    for language, with_timer in (("en", False), ("en", True), ("es", True)):
+        call("PATCH", "/api/users/me/profile/", {"language": language})
+        if not with_timer:
+            pg.route(timing, lambda r: r.abort())
+        go(pg, HOME)
+        pg.unroute(timing)
+        expect(timer).to_have_count(int(with_timer))
+        expect(pg.locator(".mw-count")).to_have_text("99+")
+        # El peor caso, sea cual sea el nombre del espacio de trabajo donde corre la prueba.
+        pg.locator(".mw-ws h4").evaluate("(e) => { e.textContent = 'Un nombre de espacio de trabajo bien largo'; }")
+        for width in (320, 360, 384, 390, 640, 768, 1001, 1100, 1101, 1300, 1301, 1340, 1341, 1366, 1440, 1500, 1501):
+            pg.set_viewport_size({"width": width, "height": 844})
+            pg.wait_for_timeout(150)
+            cut += pg.evaluate("""() => [...document.querySelectorAll('[data-mawesi=design-band] :is(a, button)')].map((e) => [innerWidth, e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()])
+              .filter(([, , r]) => r.width && (r.right > innerWidth + 0.5 || r.left < -0.5)).map(([w, name]) => `${w}: ${name}`)""")
+            # Los enlaces del menú: ninguno pisa al de al lado ni pierde texto, y el contador queda dentro del suyo. Los
+            # botones de la derecha siguen en la primera fila (bajan a propósito hasta 356 px).
+            over += pg.evaluate("""() => { const all = [...document.querySelectorAll('.mw-nav a')], box = (e) => e.getBoundingClientRect(), badge = box(document.querySelector('.mw-count'));
+              const bad = all.filter((e, i) => (i && box(e).left < box(all[i - 1]).right - 0.5) || e.scrollWidth > e.clientWidth + 1).map((e) => `${innerWidth}: ${e.textContent}`);
+              const own = box(document.querySelector('.mw-count').parentElement);
+              if (innerWidth > 356 && box(document.querySelector('.mw-tools')).top > box(document.querySelector('.mw-ws')).bottom) bad.push(`${innerWidth}: los botones bajaron de fila`);
+              if (box(document.querySelector('.mw-search')).width < 32) bad.push(`${innerWidth}: sin buscador`);
+              return badge.width && badge.left >= own.left && badge.right <= own.right + 0.5 ? bad : [...bad, `${innerWidth}: contador`]; }""")
+            if with_timer and width in (360, 1001, 1341):
+                pg.screenshot(path=f"{OUT}/diseno-banda-{language}-{width}.png", clip={"x": 0, "y": 0, "width": width, "height": 844 if width < 1001 else 110})
+    ok(f"con el contador, y con el cronómetro o sin él, ningún control sale de la banda {cut or ''}", lambda: not cut)
+    ok(f"ni se pisan los del menú {over or ''}", lambda: not over)
+    pg.unroute(re.compile(r"/waiting/\?only=counts"))
     pg.set_viewport_size({"width": 1440, "height": 900})
     timer.locator("[data-mawesi=timer-discard]").click()
     pg.get_by_role("dialog").get_by_role("button", name="Descartar", exact=True).click()

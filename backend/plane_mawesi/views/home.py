@@ -5,16 +5,16 @@ from django.db.models import Case, F, IntegerField, Value, When
 from django.utils import timezone
 from rest_framework.response import Response
 
-from plane.app.permissions import ROLE
 from plane.app.views.base import BaseAPIView as PlaneSessionAPIView
-from plane.db.models import APIToken, Issue, IssueActivity, ProjectMember, WorkspaceMember
+from plane.db.models import APIToken, Issue, IssueActivity
 
 from plane_mawesi import home as H
+from plane_mawesi import services
 from plane_mawesi.agents import TOKEN_LABEL
 from plane_mawesi.models import Worklog
 from plane_mawesi.recurrence import today as _today
 from plane_mawesi.sla import Calendar
-from plane_mawesi.views.properties import FORBIDDEN, READ_ROLES
+from plane_mawesi.views.properties import FORBIDDEN
 from plane_mawesi.views.trip import events_of, people_of
 
 MINE = 6
@@ -46,13 +46,10 @@ class HomeEndpoint(PlaneSessionAPIView):
     """GET → {days, moved, finished, tasks, people, mine, mine_total}. Solo de los proyectos donde quien llama es miembro."""
 
     def get(self, request, slug):
-        if not WorkspaceMember.objects.filter(member=request.user, workspace__slug=slug, is_active=True,
-                                              role__in=(ROLE.ADMIN.value, ROLE.MEMBER.value)).exists():
+        if not services.works_in(request.user, slug):
             return FORBIDDEN()
         me = str(request.user.id)
-        projects = list(ProjectMember.objects.filter(
-            member=request.user, workspace__slug=slug, is_active=True, role__in=READ_ROLES,
-            project__archived_at__isnull=True, project__deleted_at__isnull=True).values_list("project_id", flat=True))
+        projects = services.readable_projects(request.user, slug)
         cal = Calendar()
         days = H.last_days(_today(), cal)
         since = H.start_of(days, cal)

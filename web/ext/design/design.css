@@ -115,6 +115,19 @@
     color: #1f2d5a;
     font-weight: 600;
   }
+  .mw-count {
+    min-width: 20px;
+    margin-left: 6px;
+    padding-inline: 6px;
+    border-radius: 99px;
+    background: #e4d8fb;
+    color: #1f2d5a;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
   .mw-nav-icon {
     display: none;
     width: 18px;
@@ -398,29 +411,6 @@
     align-self: flex-start;
   }
 
-  .mw-face {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 99px;
-    background: #1f2d5a;
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 600;
-    overflow: hidden;
-  }
-  .mw-face[data-ai] {
-    border-radius: 28%;
-    background: #e4d8fb;
-    color: #3d2478;
-  }
-  .mw-face img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
   .mw-task .mw-face:not([data-ai]) {
     background: #ffffff;
     color: #1f2d5a;
@@ -886,7 +876,7 @@
     outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
-  @media (max-width: 1240px) {
+  @media (max-width: 1300px) {
     .mw-back span,
     .mw-new span {
       display: none;
@@ -903,6 +893,25 @@
     }
     .mw-nav a {
       padding-inline: 10px;
+    }
+  }
+  @media (min-width: 1001px) and (max-width: 1100px) {
+    .mw-ws {
+      max-width: 140px;
+    }
+    .mw-nav {
+      margin-inline: 2px;
+    }
+    .mw-nav a {
+      padding-inline: 7px;
+    }
+    /* Un nombre largo de espacio de trabajo ocupa sus 140 px: de "Código fuente" queda el símbolo, como en el celular */
+    .mw-tools [data-mawesi="source-link"] {
+      padding: 8px;
+      background: transparent;
+    }
+    .mw-tools [data-mawesi="source-link"] span {
+      display: none;
     }
   }
   @media (max-width: 1000px) {
@@ -934,13 +943,26 @@
     .mw-nav-icon {
       display: block;
     }
+    .mw-nav a {
+      position: relative;
+    }
+    .mw-count {
+      position: absolute;
+      top: 0;
+      right: max(0px, calc(50% - 31px));
+      min-width: 18px;
+      margin: 0;
+      padding-inline: 5px;
+      font-size: 11px;
+      line-height: 18px;
+    }
     .mw-band + div {
       padding-bottom: calc(58px + env(safe-area-inset-bottom));
     }
   }
   /* Con el cronómetro prendido la banda tiene un control más y no puede empujar afuera el botón para volver:
      primero se quedan sin texto los botones y, en pantallas angostas, el cronómetro baja a su propia fila. */
-  @media (max-width: 1400px) {
+  @media (max-width: 1500px) {
     .mw-band:has(> .mw-timer) :is(.mw-new, .mw-back) {
       justify-content: center;
       width: 34px;
@@ -951,7 +973,7 @@
       display: none;
     }
   }
-  @media (max-width: 1180px) {
+  @media (max-width: 1340px) {
     .mw-band:has(> .mw-timer) {
       flex-wrap: wrap;
       padding-block: 8px;
@@ -966,7 +988,7 @@
       margin-left: auto;
     }
   }
-  @media (min-width: 1001px) and (max-width: 1180px) {
+  @media (min-width: 1001px) and (max-width: 1340px) {
     .mw-band:has(> .mw-timer) .mw-search {
       flex: 1 1 36px;
       max-width: 300px;
