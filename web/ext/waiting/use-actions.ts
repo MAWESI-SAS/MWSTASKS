@@ -10,6 +10,7 @@ import { useT } from "../i18n";
 import { apiError } from "../lib/api-error";
 import { noteHtml } from "../lib/note-html";
 import { IssueCommentService, IssueService, TOAST_TYPE, renderFormattedDate, setToast } from "../plane";
+import { undoToast } from "../ui/undo-toast";
 import { keyOf } from "./logic";
 import type { TItem, TWaiting } from "./service";
 
@@ -51,7 +52,7 @@ export const useActions = (ws: string, reload: () => Promise<TWaiting | undefine
         }
       }
       const done = await work();
-      setToast({ type: TOAST_TYPE.SUCCESS, title: done.title, actionItems: [{ label: t("pass.undo"), onClick: () => void undo(item, done.undo) }] });
+      undoToast(done.title, t("pass.undo"), () => undo(item, done.undo));
     } catch (err) {
       setToast({ type: TOAST_TYPE.ERROR, title: reason(err, t("waiting.error")) });
       return false;

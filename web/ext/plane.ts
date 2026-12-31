@@ -8,7 +8,7 @@
 import * as PlaneI18n from "@plane/i18n";
 
 export { Button, IconButton, Input, TOAST_TYPE, TextArea, Tooltip } from "./plane-ui";
-export { setToast } from "@plane/blocks/toast";
+export { dismissToast, setToast } from "@plane/blocks/toast";
 export { Breadcrumbs } from "@plane/blocks/breadcrumb";
 export { Header } from "@plane/blocks/layout";
 export { Icon } from "@makeplane/propel/components/icon";

@@ -106,7 +106,13 @@ with sync_playwright() as p:
     pane = pg.locator("[data-mawesi=waiting-pane]")
     press = lambda name: pane.get_by_role("button", name=name, exact=True).click()
     toast = lambda text: pg.get_by_text(text, exact=False).last
-    undo = lambda: pg.get_by_role("button", name="Deshacer").last.click()
+
+    def undo(text):
+        """Deshace desde su propio aviso (puede haber varios apilados), que se tiene que cerrar: si no, se podría deshacer dos veces."""
+        note = pg.get_by_role("dialog").filter(has_text=text)
+        note.get_by_role("button", name="Deshacer").click()
+        ok(f"se deshace una sola vez: «{text.replace(IDENT, 'T')}»", lambda: expect(note).to_have_count(0, timeout=3000))
+
     URL = f"{BASE}/{WS}/mawesi/te-toca/"
 
     # ---- Con el diseño de siempre: qué aparece y cómo se lee
@@ -139,7 +145,7 @@ with sync_playwright() as p:
     ok("queda abierta la siguiente", lambda: expect(pane.locator("h2")).to_have_text("Avisar cuando un contrato vence en 30 días"))
     ok("con el foco en su título", lambda: expect(pane.locator("h2")).to_be_focused())
     ok("el comentario quedó como texto", lambda: any("&lt;b&gt;Gracias" in c for c in comments("ask")))
-    undo()
+    undo("Respuesta enviada a Ana Rojas")
     ok("deshacer la devuelve a la lista", lambda: expect(row("ask")).to_have_count(1))
     ok("y borra el comentario", lambda: not any("Gracias" in c for c in comments("ask")))
 
@@ -147,7 +153,7 @@ with sync_playwright() as p:
     row("ok").click(); press("Aprobar")
     ok("aprobar dice a qué estado pasó", lambda: expect(toast(f"{key['ok']} pasó a «Approved»")).to_be_visible())
     ok("aprobada en el servidor", lambda: soon(lambda: state("ok") == "Approved"))
-    undo()
+    undo(f"{key['ok']} pasó a «Approved»")
     ok("deshacer la vuelve a revisión", lambda: expect(row("ok")).to_have_count(1) or state("ok") == "In Review")
 
     # ---- Devolver
@@ -173,7 +179,7 @@ with sync_playwright() as p:
     press("Devolver")
     ok("devolver avisa", lambda: expect(toast(f"{key['back']} volvió a «In Progress» con tu comentario")).to_be_visible())
     ok("devuelta, con el comentario y los mismos responsables", lambda: state("back") == "In Progress" and any("8:00" in c for c in comments("back")) and issue("back")["assignee_ids"] == who)
-    undo()
+    undo(f"{key['back']} volvió a «In Progress»")
     ok("deshacer borra el comentario y vuelve el estado", lambda: expect(row("back")).to_have_count(1) or soon(lambda: state("back") == "In Review" and not any("8:00" in c for c in comments("back"))))
 
     # ---- La tarea cambió mientras se leía: primero un comentario nuevo del empleado AI, después el estado
@@ -196,7 +202,7 @@ IssueComment.objects.create(issue=i, project_id=i.project_id, workspace_id=i.wor
     ok("sin fecha no guarda", lambda: expect(pane.get_by_role("alert")).to_have_text("Elige una fecha de hoy en adelante."))
     pane.get_by_label("Nueva fecha").fill("2035-01-08"); press("Guardar la fecha")
     ok("la fecha nueva la saca de vencidas", lambda: expect(row("due")).to_have_count(0) or issue("due")["target_date"] == "2035-01-08")
-    undo()
+    undo(f"{key['due']} vence ahora")
     ok("deshacer vuelve la fecha", lambda: expect(row("due")).to_have_count(1))
 
     # ---- Sin dueño

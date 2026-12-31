@@ -205,6 +205,7 @@ with sync_playwright() as p:
     ok("la nota queda como comentario, sin interpretar etiquetas", lambda: soon(lambda: notes() == ["<p>Falta &lt;b&gt;probar&lt;/b&gt;</p><p>en el celular</p>"]))
     ok("ahora el botón dice Pasar", lambda: expect(pg.locator("[data-mawesi=design-pass]")).to_have_text("Pasar a…"))
     pg.get_by_role("button", name="Deshacer", exact=True).click()
+    ok("el aviso se cierra al deshacer: no se puede dos veces", lambda: expect(pg.get_by_role("button", name="Deshacer", exact=True)).to_have_count(0, timeout=3000))
     ok("Deshacer devuelve los responsables y borra la nota", lambda: soon(lambda: call("GET", f"{I}/")["data"]["assignee_ids"] == [] and notes() == []))
     trip.locator(".mw-leg").first.click()
     ok("tocar el recorrido abre la lista de pasos", lambda: expect(pg.locator("[data-mawesi=design-trip-list] li").first).to_be_visible())

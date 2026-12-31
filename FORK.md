@@ -214,6 +214,7 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 - `GET /api/mawesi/workspaces/<slug>/waiting/`, de solo lectura y solo con los proyectos donde quien llama es miembro. `?only=counts` da el número de la banda, que se pide cada 2 minutos. No manda el texto de los comentarios: la pantalla pide a Plane el que se está leyendo, con los permisos de Plane.
 - Las menciones se buscan en el HTML del comentario (`entity_identifier="<id>"`): Plane no las guarda en `issue_mentions` cuando vienen de un comentario. Contrato: `test_waiting.py::test_plane_guarda_la_mencion_como_la_buscamos`.
 - Las acciones (`waiting/use-actions.ts`) usan los servicios de Plane (`IssueService`, `IssueCommentService`) y no sus stores, que esperan tener la tarea cargada. Antes de cambiar el estado o los responsables se comprueba que la tarea siga igual, también su último comentario: si llegó uno nuevo, se avisa y no se aprueba lo que nadie leyó. "Devolver" comenta primero y después cambia el estado; si el servidor frena el cambio, borra el comentario.
+- Un aviso con "Deshacer" va siempre por `ui/undo-toast.ts`: Plane no cierra el aviso al usar su botón, y un segundo clic repetiría los pedidos.
 - El comentario se muestra con `LiteTextEditor` de Plane en solo lectura, uno a la vez: cada uno es un editor entero.
 - E2E `web/e2e/waiting.py`.
 

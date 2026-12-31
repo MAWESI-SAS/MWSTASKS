@@ -14,6 +14,7 @@ import { noteHtml } from "../lib/note-html";
 import { Button, Input, TOAST_TYPE, TextArea, setToast, useIssueDetail, useMember, useUser } from "../plane";
 import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
 import { Face } from "../ui/face";
+import { undoToast } from "../ui/undo-toast";
 
 type Props = {
   isOpen: boolean;
@@ -72,25 +73,14 @@ const PassForm = observer(function PassForm({ onClose, workspaceSlug, projectId,
       }
       const comment = note.trim() ? await createComment(workspaceSlug, projectId, issueId, { comment_html: noteHtml(note) }) : null;
       onClose();
-      setToast({
-        type: TOAST_TYPE.SUCCESS,
-        title: t("pass.done").replace("{name}", chosen.name),
-        actionItems: [
-          {
-            label: t("pass.undo"),
-            onClick: () => {
-              void (async () => {
-                try {
-                  await updateIssue(workspaceSlug, projectId, issueId, { assignee_ids: current });
-                  if (comment) await removeComment(workspaceSlug, projectId, issueId, comment.id);
-                  setToast({ type: TOAST_TYPE.SUCCESS, title: t("pass.undone") });
-                } catch (err) {
-                  setToast({ type: TOAST_TYPE.ERROR, title: apiError(err, t("pass.undo_error")) });
-                }
-              })();
-            },
-          },
-        ],
+      undoToast(t("pass.done").replace("{name}", chosen.name), t("pass.undo"), async () => {
+        try {
+          await updateIssue(workspaceSlug, projectId, issueId, { assignee_ids: current });
+          if (comment) await removeComment(workspaceSlug, projectId, issueId, comment.id);
+          setToast({ type: TOAST_TYPE.SUCCESS, title: t("pass.undone") });
+        } catch (err) {
+          setToast({ type: TOAST_TYPE.ERROR, title: apiError(err, t("pass.undo_error")) });
+        }
       });
     } catch (err) {
       // Si falló la nota, el texto sigue en pantalla para volver a intentarlo.
