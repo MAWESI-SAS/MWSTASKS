@@ -89,12 +89,27 @@ def headline(context, data, comments):
     return _text(index, f"task.{what}{'_many' if len(names) > 1 else ''}", who=who)
 
 
+def _names(ids):
+    """{id: nombre} de las personas mencionadas. Si falla, sin nombres: el correo sale igual."""
+    try:
+        from plane.db.models import User
+
+        return {str(pk): name for pk, name in User.objects.filter(pk__in=ids).values_list("pk", "display_name")} if ids else {}
+    except Exception:
+        return {}
+
+
 @register.simple_tag(takes_context=True)
 def comment_text(context, value):
     """El comentario sin formato, con sus párrafos y sus viñetas."""
     soup = BeautifulSoup(value or "", "html.parser")
     for image in soup.find_all(["img", "image-component"]):
         image.replace_with(_text(_language(context), "task.image"))
+    # El editor guarda la mención sin texto, solo con el id. Plane pone el nombre en unos avisos y en los comentarios no.
+    mentions = soup.find_all("mention-component")
+    names = _names({mention.get("entity_identifier") for mention in mentions} - {None})
+    for mention in mentions:
+        mention.replace_with(f"@{names.get(mention.get('entity_identifier')) or _text(_language(context), 'task.someone')}")
     for item in soup.find_all("li"):
         item.insert(0, "• ")
     for block in soup.find_all(["br", "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "tr"]):

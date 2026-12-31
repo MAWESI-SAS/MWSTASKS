@@ -217,6 +217,16 @@ class TestCambiosEnUnaTarea:
         assert re.search(r"ana and .+ commented or made changes\.", mail.body) and "State:" in mail.body and 'lang="en"' in page
         assert "You got this because you follow this task." in re.sub(r"\s+", " ", mail.body)
 
+    def test_las_menciones_llevan_el_nombre(self, send, ana, john):
+        """El editor guarda la mención como una etiqueta sin texto: solo el id de la persona."""
+        tag = f'<mention-component id="x" entity_identifier="{ana.id}" entity_name="user_mention"></mention-component>'
+        for field in ("comment", "mention"):
+            mail, _ = send(ana, [notice(john, field, new=f"<p>Hola {tag}, ¿lo ves?</p>")])
+            assert ana.display_name and mail.body.count(f"Hola @{ana.display_name}, ¿lo ves?") == 2, field
+        for gone in ("00000000-0000-0000-0000-000000000000", "roto"):  # un dato malo no puede dejar sin correo
+            mail, _ = send(ana, [notice(john, "comment", new=f"<p>Hola {tag.replace(str(ana.id), gone)}</p>")])
+            assert "Hola @Alguien" in mail.body
+
     def test_lo_de_una_persona_va_junto(self, send, ana, john):
         _, page = send(ana, [notice(john, "comment", new="<p>ok</p>"), notice(john, "state", "A", "B")])
         assert page.count(">john</strong>") == 1 and "Estado:" in page and "john comentó e hizo cambios" in page
