@@ -10,9 +10,10 @@ import type { FormEvent } from "react";
 import { observer } from "mobx-react";
 import { useT } from "../i18n";
 import { apiError } from "../lib/api-error";
+import { noteHtml } from "../lib/note-html";
 import { Button, Input, TOAST_TYPE, TextArea, setToast, useIssueDetail, useMember, useUser } from "../plane";
 import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
-import { Face } from "./face";
+import { Face } from "../ui/face";
 
 type Props = {
   isOpen: boolean;
@@ -24,10 +25,6 @@ type Props = {
   /** Quienes ya la tuvieron, del último al primero: suelen ser a quienes se devuelve. */
   before: string[];
 };
-
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export const noteHtml = (note: string) =>
-  note.trim().split(/\n+/).map((line) => `<p>${escapeHtml(line)}</p>`).join("");
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 

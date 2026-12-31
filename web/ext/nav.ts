@@ -39,6 +39,22 @@ export const registerNav = () => {
   });
 };
 
+export const MAWESI_WAITING_KEY = "mawesi_waiting";
+
+/** "Te toca": lo que espera por la persona en todos sus proyectos. */
+export const registerWaitingNav = () => {
+  if (WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.some((i) => i.key === MAWESI_WAITING_KEY)) return;
+  WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.push({
+    key: MAWESI_WAITING_KEY,
+    get labelTranslationKey() {
+      return tNow("nav.waiting");
+    },
+    href: "/mawesi/te-toca/",
+    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    highlight: (pathname: string, url: string) => pathname.includes(url),
+  });
+};
+
 export const MAWESI_WIKI_KEY = "mawesi_wiki";
 
 /** "Wiki" en la misma sección: buscador sobre las Páginas de todos los proyectos. */

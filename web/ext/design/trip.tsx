@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
 import { Button, renderFormattedDate, useTranslation } from "../plane";
-import { Face } from "./face";
+import { Face } from "../ui/face";
 import { fold, spread, strokes } from "./trip-path";
 import type { TPoint } from "./trip-path";
 import type { TLeg, TTrip } from "./trip-service";

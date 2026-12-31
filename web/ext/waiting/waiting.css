@@ -1,0 +1,360 @@
+/*
+ * Copyright (c) 2026-present MAWESI S.A.S.
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * Pantalla "Te toca". Se ve igual con los dos diseños: no depende de :root[data-mawesi-design]. Los colores son los del
+ * tema de Plane y los de la banda, los de .mawesi-topbar (theme/shell.css).
+ */
+.mw-turn {
+  --turn-gap: 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--bg-surface-1);
+  color: var(--txt-primary);
+}
+.mw-turn .mw-turn-band {
+  display: block;
+  flex: none;
+  padding: 14px var(--turn-gap) 0;
+  background-image: var(--mawesi-shell);
+  background-attachment: fixed;
+}
+.mw-turn-band h1 {
+  font-family: var(--font-heading);
+  font-size: clamp(28px, 3vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.mw-turn-band p {
+  min-height: 24px;
+  margin-top: 6px;
+  color: rgb(255 255 255 / 84%);
+  font-size: 15px;
+}
+.mw-turn-band > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+.mw-turn-band button {
+  min-height: 42px;
+  padding-inline: 16px;
+  border-radius: 10px 10px 0 0;
+  background: rgb(255 255 255 / 12%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mw-turn-band button:hover {
+  background: rgb(255 255 255 / 20%);
+}
+.mw-turn-band button[aria-pressed="true"] {
+  background: var(--mawesi-orig-bg-surface-1);
+  color: var(--mawesi-orig-txt-primary);
+}
+.mw-turn-band button span {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dos columnas que se desplazan cada una por su lado: las acciones quedan siempre a la vista ---- */
+.mw-turn-cols {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 0;
+}
+.mw-turn-list {
+  padding: 20px 14px 40px calc(var(--turn-gap) - 10px);
+}
+.mw-turn-list h2 {
+  padding: 16px 10px 8px;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+}
+.mw-turn-list section:first-child h2 {
+  padding-top: 0;
+}
+.mw-turn-list h2 small {
+  margin-left: 4px;
+  color: var(--txt-secondary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+.mw-turn-list button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 10px;
+  border-top: 1px solid var(--border-subtle);
+  text-align: start;
+}
+.mw-turn-list button:hover {
+  background: var(--bg-layer-1);
+}
+.mw-turn-list button[aria-current] {
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--turn-on);
+}
+.mw-turn {
+  --turn-on: #efebfb;
+}
+:root[data-theme*="dark"] .mw-turn {
+  --turn-on: #2c2649;
+}
+.mw-turn-list button[aria-current] :is(small, em) {
+  color: var(--txt-primary);
+}
+.mw-turn-list b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mw-turn-list li small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 2px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.mw-turn-list em {
+  color: var(--txt-secondary);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 20px;
+}
+.mw-turn [data-late] {
+  color: var(--txt-danger-primary) !important;
+}
+.mw-turn-list details {
+  margin-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+.mw-turn-list summary {
+  padding: 13px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mw-turn-pane {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border-subtle);
+}
+.mw-turn-read {
+  padding: 22px var(--turn-gap) 18px;
+}
+.mw-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.mw-turn-read h2 {
+  max-width: 44ch;
+  margin-block: 6px 18px;
+  font-family: var(--font-heading);
+  font-size: clamp(20px, 1.8vw, 25px);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.mw-turn-read h2:focus {
+  outline: none;
+}
+.mw-turn-said {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 12px;
+  max-width: 820px;
+}
+.mw-turn-said header {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.mw-turn-said b {
+  font-weight: 600;
+}
+.mw-turn-said time {
+  margin-left: 6px;
+  color: var(--txt-secondary);
+}
+/* El lector de Plane trae su letra, para una columna angosta. Acá es lo que se vino a leer. */
+.mw-turn .mw-turn-said .editor-container {
+  --font-size-regular: 0.9375rem;
+  --font-size-code: 0.85rem;
+  --font-size-h5: 1rem;
+  --font-size-h6: 0.9375rem;
+  --line-height-regular: 1.45rem;
+  --line-height-code: 1.35rem;
+  --line-height-h5: 1.45rem;
+  --line-height-h6: 1.45rem;
+}
+.mw-turn .mw-turn-said .ProseMirror {
+  font-family: inherit;
+}
+.mw-turn-wait {
+  min-height: 96px;
+}
+.mw-turn-quiet {
+  color: var(--txt-secondary);
+  font-size: 14px;
+}
+.mw-turn-list > .mw-turn-quiet {
+  padding-inline: 10px;
+}
+.mw-turn-do {
+  display: grid;
+  gap: 12px;
+  padding: 14px var(--turn-gap) 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+.mw-turn-do form {
+  max-width: 820px;
+}
+.mw-turn-do label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mw-turn-do textarea {
+  min-height: 76px;
+  max-height: 34vh;
+  overflow-y: auto;
+  border-color: var(--border-strong);
+  font-size: 15px;
+}
+.mw-turn-do input {
+  min-height: 42px;
+  border-color: var(--border-strong);
+  color-scheme: inherit;
+  font-size: 15px;
+}
+.mw-turn-error {
+  min-height: 22px;
+  margin-block: 4px 6px;
+  color: var(--txt-danger-primary);
+  font-size: 13px;
+}
+.mw-turn-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mw-turn-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  color: var(--txt-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mw-turn-button:hover {
+  background: var(--bg-layer-1);
+}
+.mw-turn-button[data-main] {
+  border-color: transparent;
+  background: #213062;
+  color: #ffffff;
+}
+.mw-turn-button[data-main]:hover {
+  background: #2f427f;
+}
+:root[data-theme*="dark"] .mw-turn-button[data-main] {
+  background: #e4dcfb;
+  color: #1b1a26;
+}
+:root[data-theme*="dark"] .mw-turn-button[data-main]:hover {
+  background: #ffffff;
+}
+.mw-turn-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.mw-turn-link {
+  color: var(--txt-accent-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mw-turn-empty {
+  padding: 40px var(--turn-gap);
+}
+.mw-turn-empty h2 {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+}
+.mw-turn-empty p {
+  margin-top: 6px;
+  color: var(--txt-secondary);
+  font-size: 15px;
+}
+.mw-turn :is(a, button, summary):focus-visible {
+  outline: 2px solid #8f66dc;
+  outline-offset: 2px;
+}
+.mw-turn .mw-turn-band button:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -4px;
+}
+.mw-turn .mw-turn-band button[aria-pressed="true"]:focus-visible {
+  outline-color: #8f66dc;
+}
+:root[data-theme*="dark"] .mw-turn .mw-face:not([data-ai]) {
+  background: #c9bdf5;
+  color: #1b1a26;
+}
+
+@media (min-width: 821px) and (min-height: 560px) {
+  .mw-turn {
+    height: 100%;
+  }
+  .mw-turn-list,
+  .mw-turn-read {
+    overflow-y: auto;
+  }
+  .mw-turn-pane {
+    min-height: 0;
+  }
+  .mw-turn-read {
+    flex: 1;
+    min-height: 0;
+  }
+  .mw-turn-do {
+    flex: none;
+  }
+}
+@media (max-width: 820px) {
+  .mw-turn {
+    --turn-gap: 16px;
+  }
+  .mw-turn-cols {
+    display: flex;
+    flex-direction: column;
+  }
+  .mw-turn-pane {
+    order: -1;
+    border-bottom: 8px solid var(--bg-layer-1);
+    border-left: 0;
+  }
+  .mw-turn-button {
+    min-height: 44px;
+  }
+}

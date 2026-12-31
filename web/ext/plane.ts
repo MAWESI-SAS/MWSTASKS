@@ -51,6 +51,7 @@ export { StateSelect } from "@/components/dropdowns/state/state-select";
 export { PrioritySelect } from "@/components/dropdowns/priority/priority-select";
 export { DateSelect } from "@plane/blocks/property-select";
 export { IssueService } from "@/services/issue/issue.service";
+export { IssueCommentService } from "@/services/issue/issue_comment.service";
 export { ModuleService } from "@/services/module.service";
 export { getDate, getFileURL, renderFormattedPayloadDate } from "@plane/utils";
 export { useLocalStorage } from "@plane/hooks";

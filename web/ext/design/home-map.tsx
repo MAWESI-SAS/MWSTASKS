@@ -9,7 +9,7 @@ import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useT } from "../i18n";
 import { useTranslation } from "../plane";
-import { Face } from "./face";
+import { Face } from "../ui/face";
 import { lay, levelOf, order, points, stays } from "./home-lines";
 import type { THome } from "./home-service";
 import { strokes } from "./trip-path";

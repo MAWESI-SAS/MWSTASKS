@@ -32,6 +32,9 @@ export const extendedRoutes: RouteConfigEntry[] = [
   layout(LAYOUT_CHAIN[0], [
     layout(LAYOUT_CHAIN[1], [
       layout(LAYOUT_CHAIN[2], [
+        layout("../ext/pages/waiting/layout.tsx", [
+          route(":workspaceSlug/mawesi/te-toca", "../ext/pages/waiting/page.tsx"),
+        ]),
         layout("../ext/pages/worklog-report/layout.tsx", [
           route(":workspaceSlug/mawesi/horas", "../ext/pages/worklog-report/page.tsx"),
         ]),

@@ -66,8 +66,9 @@ with sync_playwright() as p:
     cx = b.new_context(viewport={"width": 1440, "height": 900})
     pg = cx.new_page()
     errors = []
-    # El 418 lo da Plane en cada carga, también con el diseño de siempre: React rearma la página al arrancar.
-    pg.on("pageerror", lambda e: None if "#418" in str(e) else errors.append(f"después de «{list(checks)[-1:]}»: {str(e)[:200]}"))
+    # El 418 lo da Plane en cada carga, también con el diseño de siempre: React rearma la página al arrancar. Y "undefined" es
+    # un pedido de Plane que el navegador cortó al cambiar de página (sus servicios rechazan con la respuesta, y no hubo).
+    pg.on("pageerror", lambda e: None if "#418" in str(e) or str(e) == "undefined" else errors.append(f"después de «{list(checks)[-1:]}»: {str(e)[:200]}"))
     # Dice en qué pantalla quedó una promesa sin atender.
     pg.on("console", lambda m: print(m.text) if m.text.startswith("[sin atender]") else None)
     pg.add_init_script("addEventListener('unhandledrejection', (e) => console.warn('[sin atender]', location.pathname, String(e.reason)))")
@@ -130,10 +131,10 @@ with sync_playwright() as p:
     target = line.get_attribute("href")
     line.click()
     ok("un nombre del mapa abre su tarea", lambda: expect(pg).to_have_url(re.compile(re.escape(target))))
-    call("DELETE", f"{A}/issues/{first['id']}/")
 
     # ---- Banda y menú lateral
     go(pg, HOME)
+    call("DELETE", f"{A}/issues/{first['id']}/")  # ya fuera de su pantalla: si no, los pedidos en curso dan 404
     ok("al recargar sigue el diseño nuevo", lambda: expect(band).to_be_visible())
     ok("en vez de la barra de siempre", lambda: expect(topbar).to_have_count(0))
     ok("el menú lateral arranca cerrado", lambda: expect(side).to_have_attribute("aria-hidden", "true"))
