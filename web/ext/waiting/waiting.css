@@ -85,22 +85,63 @@
   font-size: 14px;
   font-weight: 400;
 }
-.mw-turn-list button {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 10px;
+.mw-turn-list li {
+  display: flex;
   border-top: 1px solid var(--border-subtle);
-  text-align: start;
 }
-.mw-turn-list button:hover {
+.mw-turn-list li:hover {
   background: var(--bg-layer-1);
 }
-.mw-turn-list button[aria-current] {
+.mw-turn-list li[data-on] {
   border-color: transparent;
   border-radius: 10px;
   background: var(--turn-on);
+}
+.mw-turn-list li > button {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 10px;
+  text-align: start;
+}
+.mw-turn-list li > label {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  margin-right: -10px;
+  cursor: pointer;
+}
+.mw-turn-list input {
+  width: 18px;
+  height: 18px;
+  accent-color: #213062;
+  cursor: inherit;
+}
+:root[data-theme*="dark"] .mw-turn-list input {
+  accent-color: #c9bdf5;
+}
+/* Lo marcado, al pie de la lista y siempre a la vista. */
+.mw-turn-marked {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-surface-1);
+  box-shadow: 0 6px 20px rgb(20 18 40 / 16%);
+}
+.mw-turn-marked b {
+  flex: 1 0 auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .mw-turn {
   --turn-on: #efebfb;
@@ -108,7 +149,7 @@
 :root[data-theme*="dark"] .mw-turn {
   --turn-on: #2c2649;
 }
-.mw-turn-list button[aria-current] :is(small, em) {
+.mw-turn-list li[data-on] :is(small, em) {
   color: var(--txt-primary);
 }
 .mw-turn-list b {
@@ -208,6 +249,97 @@
 .mw-turn-wait {
   min-height: 96px;
 }
+
+/* ---- Archivos de la entrega ---- */
+.mw-turn-files {
+  max-width: 820px;
+  margin-top: 20px;
+}
+.mw-turn-files ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.mw-turn-files li {
+  max-width: 100%;
+}
+.mw-turn-files li button {
+  overflow: hidden;
+  max-width: min(260px, 100%);
+  min-height: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 99px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mw-turn-files li button:hover {
+  background: var(--bg-layer-1);
+}
+.mw-turn-files li button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--turn-on);
+  color: var(--txt-primary);
+  font-weight: 600;
+}
+.mw-turn-shot {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-layer-1);
+  cursor: zoom-in;
+}
+.mw-turn-shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin-inline: auto;
+  border-radius: 9px;
+  object-fit: contain;
+}
+.mw-turn-pdf {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 62vh, 760px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-layer-1);
+}
+.mw-turn-files figcaption {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--txt-secondary);
+  font-size: 13px;
+}
+.mw-turn-files figcaption b {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--txt-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mw-turn-files time {
+  flex: none;
+}
+.mw-turn-files figcaption a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--txt-accent-primary);
+}
+.mw-turn-files svg {
+  width: 14px;
+  height: 14px;
+}
 .mw-turn-quiet {
   color: var(--txt-secondary);
   font-size: 14px;
@@ -287,6 +419,21 @@
   opacity: 0.6;
   cursor: default;
 }
+.mw-turn-button kbd {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  opacity: 0.75;
+}
+@media (hover: none) {
+  .mw-turn-button kbd {
+    display: none;
+  }
+}
 .mw-turn-link {
   color: var(--txt-accent-primary);
   font-weight: 600;
@@ -356,5 +503,31 @@
   }
   .mw-turn-button {
     min-height: 44px;
+  }
+  .mw-turn-files li button {
+    min-height: 44px;
+  }
+  /* Aprobar y devolver siguen a la vista mientras se lee. Con un formulario abierto no: taparía el campo. */
+  .mw-turn-do {
+    display: contents;
+  }
+  .mw-turn-do > :is(p, form) {
+    padding-inline: var(--turn-gap);
+  }
+  .mw-turn-do > form {
+    padding-block: 14px;
+  }
+  .mw-turn-do > .mw-turn-buttons {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px var(--turn-gap) calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface-1);
+  }
+  .mw-turn-do > .mw-turn-buttons .mw-turn-button {
+    padding-inline: 14px;
   }
 }

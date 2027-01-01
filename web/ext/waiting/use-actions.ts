@@ -7,6 +7,7 @@
  */
 import { withoutDependencyToast } from "../dependencies/blocked-toast";
 import { useT } from "../i18n";
+import type { TKey } from "../i18n";
 import { apiError } from "../lib/api-error";
 import { noteHtml } from "../lib/note-html";
 import { IssueCommentService, IssueService, TOAST_TYPE, renderFormattedDate, setToast } from "../plane";
@@ -31,6 +32,8 @@ export const useActions = (ws: string, reload: () => Promise<TWaiting | undefine
   const say = (item: TItem, text: string) => comments.createIssueComment(ws, item.project_id, item.id, { comment_html: noteHtml(text) });
   const unsay = (item: TItem, id: string) => comments.deleteIssueComment(ws, item.project_id, item.id, id);
 
+  const warn = (title: string) => setToast({ type: TOAST_TYPE.WARNING, title });
+
   const undo = async (item: TItem, back: TDone["undo"]) => {
     try {
       await back();
@@ -47,7 +50,7 @@ export const useActions = (ws: string, reload: () => Promise<TWaiting | undefine
       if (fixed) {
         const now = (await reload())?.items.find((i) => keyOf(i) === keyOf(item));
         if (!now || seenOf(now) !== seenOf(item)) {
-          setToast({ type: TOAST_TYPE.WARNING, title: t("waiting.changed").replace("{key}", item.key) });
+          warn(t("waiting.changed").replace("{key}", item.key));
           return false;
         }
       }
@@ -61,7 +64,42 @@ export const useActions = (ws: string, reload: () => Promise<TWaiting | undefine
     return true;
   };
 
+  const count = (items: TItem[], one: TKey, many: TKey) =>
+    items.length === 1 ? t(one).replace("{key}", items[0].key).replace("{state}", items[0].approve?.name ?? "") : t(many).replace("{n}", String(items.length));
+
+  /** De a una, para no cargar el servidor con muchas a la vez. Devuelve las que no se pudieron. */
+  const each = async (items: TItem[], work: (item: TItem) => Promise<unknown>) => {
+    const left: TItem[] = [];
+    for (const item of items) await work(item).catch(() => left.push(item));
+    return left;
+  };
+
+  const undoMany = async (items: TItem[]) => {
+    const left = await each(items, (item) => patch(item, { state_id: item.state_id }));
+    const back = items.filter((i) => !left.includes(i));
+    if (back.length) setToast({ type: TOAST_TYPE.SUCCESS, title: count(back, "waiting.undone", "waiting.undone_many") });
+    if (left.length) setToast({ type: TOAST_TYPE.ERROR, title: t("waiting.undo_left").replace("{keys}", left.map((i) => i.key).join(", ")) });
+    await reload();
+  };
+
   return {
+    /** Las marcadas, como estaban al marcarlas. Lo que cambió desde entonces no se aprueba. Dice si se aprobó alguna. */
+    approveMany: async (items: TItem[]): Promise<boolean> => {
+      const now = await reload().catch(() => undefined);
+      if (!now) {
+        setToast({ type: TOAST_TYPE.ERROR, title: t("waiting.error") });
+        return false;
+      }
+      const same = new Map(now.items.map((i) => [keyOf(i), seenOf(i)]));
+      const fixed = items.filter((i) => same.get(keyOf(i)) === seenOf(i));
+      const refused = await each(fixed, (item) => patch(item, { state_id: item.approve?.id }));
+      const done = fixed.filter((i) => !refused.includes(i));
+      const left = items.filter((i) => !done.includes(i));
+      if (done.length) undoToast(count(done, "waiting.done_state", "waiting.done_many"), t("pass.undo"), () => undoMany(done));
+      if (left.length) warn(t("waiting.left").replace("{keys}", left.map((i) => i.key).join(", ")));
+      await reload();
+      return done.length > 0;
+    },
     reply: (item: TItem, text: string, name: string) =>
       run(item, false, async () => {
         const comment = await say(item, text);

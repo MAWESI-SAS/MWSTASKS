@@ -1,11 +1,13 @@
 """E2E de "Te toca": la lista por grupos, leer el comentario entero, responder, aprobar, devolver, cambiar la fecha y tomar
-una sin dueño, con su "Deshacer"; qué pasa si la tarea cambió o el servidor la frena; lo viejo aparte; el contador de la
+una sin dueño, con su "Deshacer"; la imagen y el PDF de la entrega a la vista; las teclas A y D; aprobar varias marcadas;
+qué pasa si la tarea cambió o el servidor la frena; lo viejo aparte; el contador de la
 banda del diseño nuevo; y el celular.
 
 Uso: RUN=<run> CHROME=<ruta-opcional> python3 web/e2e/waiting.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>) y Docker: las otras personas se cargan en la api.
 """
-import json, os, re, subprocess, sys, time
+import base64, json, os, re, subprocess, sys, time
+import struct, zlib
 from playwright.sync_api import expect, sync_playwright
 
 BASE, OUT = "http://localhost:8088", sys.argv[1]
@@ -51,9 +53,42 @@ print("SEED" + json.dumps(dict(
     back=task("Guía de ingreso para proveedores nuevos", "In Review", docs, "<p>La guía quedó en la wiki, con 6 pasos y una captura por paso.</p><p>Falta un dato que no encontré: el horario de atención de compras. Lo dejé marcado en el paso 5.</p>", 3),
     due=task("Validar el NIT antes de crear el proveedor", "Todo", None, due=ago(2)),
     old=task("Validar los filtros guardados en el reporte de horas", "In Review", code, "<p>Probé los 8 filtros guardados.</p>", 41),
+    many=[task("Entrega %d para aprobar junta" % n, "In Review", code, "<p>Lista la entrega %d.</p>" % n + ("<p>Cada punto del pedido, con lo que se probó y lo que quedó igual que antes.</p>" * 24 if n == 4 else ""), 2) for n in range(1, 6)],
     free=task("Mostrar el saldo pendiente por proveedor", "In Review", code, "<p>El saldo aparece en la ficha y en la lista. Se actualiza al registrar un pago.</p>", 4, mine=False),
     free2=task("Exportar las horas del mes a Excel", "In Review", docs, "<p>Comparé la exportación con el reporte en pantalla: 212 filas y el mismo total de horas.</p>", 6, mine=False))))
 """
+def png(w=900, h=420, rgb=(143, 102, 220)):
+    """Una imagen de verdad, sin librerías: un color liso."""
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = (b"\0" + bytes(rgb) * w) * h
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+def pdf(text="Prueba de la entrega"):
+    """Un PDF de una hoja, con su tabla de referencias bien armada."""
+    page = f"BT /F1 28 Tf 72 700 Td ({text}) Tj ET".encode()
+    objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>",
+            b"<</Length %d>>stream\n%s\nendstream" % (len(page), page), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    out, at = b"%PDF-1.4\n", []
+    for n, o in enumerate(objs, 1):
+        at.append(len(out)); out += b"%d 0 obj%s\nendobj\n" % (n, o)
+    xref = len(out)
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % a for a in at) + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % xref
+
+
+# Sube un archivo por la API como lo hace la pantalla de Plane: pide el permiso, lo manda al almacenamiento y lo confirma.
+UPLOAD = """async ([url, name, type, b64]) => {
+  const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || (await (await fetch('/auth/get-csrf-token/', {credentials: 'include'})).json()).csrf_token;
+  const send = (method, to, body) => fetch(to, { method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(body) });
+  const file = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type });
+  const { upload_data: to, asset_id: id } = await (await send('POST', url, { name, type, size: file.size })).json();
+  const form = new FormData();
+  Object.entries(to.fields).forEach(([k, v]) => form.append(k, v));
+  form.append('file', file);
+  const sent = await fetch(to.url, { method: 'POST', body: form });
+  return [sent.status, (await send('PATCH', url + id + '/', {})).status];
+}"""
 checks = {}
 
 
@@ -94,7 +129,9 @@ with sync_playwright() as p:
     out = subprocess.run(["docker", "exec", "-i", API_CONTAINER, "python", "manage.py", "shell", "-c", SEED.replace("{ws}", WS).replace("{ident}", IDENT)],
                          capture_output=True, text=True)
     assert "SEED" in out.stdout, out.stderr[-600:]
-    key = {k: f"{IDENT}-{n}" for k, n in json.loads(out.stdout.split("SEED", 1)[1]).items()}
+    made = json.loads(out.stdout.split("SEED", 1)[1])
+    made.update({f"m{n}": seq for n, seq in enumerate(made.pop("many"), 1)})
+    key = {k: f"{IDENT}-{n}" for k, n in made.items()}
     ids = {k: next(i["id"] for i in call("GET", f"/api/mawesi/workspaces/{WS}/waiting/")["data"]["items"] if i["key"] == v) for k, v in key.items()}
     states = {s["id"]: s["name"] for s in call("GET", f"{A}/states/")["data"]}
     issue = lambda k: call("GET", f"{A}/issues/{ids[k]}/")["data"]
@@ -113,6 +150,15 @@ with sync_playwright() as p:
         note.get_by_role("button", name="Deshacer").click()
         ok(f"se deshace una sola vez: «{text.replace(IDENT, 'T')}»", lambda: expect(note).to_have_count(0, timeout=3000))
 
+    def attach(k, name, kind, data):
+        r = pg.evaluate(UPLOAD, [f"/api/assets/v2/workspaces/{WS}/projects/{pid}/issues/{ids[k]}/attachments/", name, kind, base64.b64encode(data).decode()])
+        assert r[0] in (200, 201, 204) and r[1] == 204, (name, r)
+    attach("ok", "totales antes y ahora.png", "image/png", png())
+    attach("ok", "prueba de carga.pdf", "application/pdf", pdf())
+    attach("ok", "registro.txt", "text/plain", b"400 proveedores")
+    attach("m1", "solo pdf.pdf", "application/pdf", pdf())
+    attach("m2", "danada.png", "image/png", b"esto no es una imagen")
+
     URL = f"{BASE}/{WS}/mawesi/te-toca/"
 
     # ---- Con el diseño de siempre: qué aparece y cómo se lee
@@ -129,6 +175,32 @@ with sync_playwright() as p:
     ok("las tablas se ven como tablas", lambda: expect(pane.locator(".ProseMirror table td", has_text="400")).to_be_visible())
     ok("un solo editor en la página", lambda: pg.locator(".ProseMirror").count() == 1)
     pg.wait_for_timeout(800); pg.screenshot(path=f"{OUT}/waiting-review.png")
+
+    # ---- Los archivos de la entrega: abre el más nuevo que se puede ver, y los demás por su nombre
+    files = pane.locator("[data-mawesi=waiting-files]")
+    names = ["registro.txt", "prueba de carga.pdf", "totales antes y ahora.png"]
+    ok("los archivos, lo más nuevo primero", lambda: expect(files.locator("li")).to_have_text(names))
+    viewer = pg.evaluate("navigator.pdfViewerEnabled")
+    if viewer:
+        ok("el PDF se ve en el panel, sin descargarlo", lambda: expect(files.locator("iframe")).to_have_attribute("src", re.compile("^blob:.*#view=FitH$")))
+        pg.wait_for_timeout(1500); files.scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/waiting-pdf.png")
+    files.get_by_role("button", name=names[2], exact=True).click()
+    shot = files.locator(".mw-turn-shot img")
+    ok("la imagen se ve", lambda: expect(shot).to_be_visible() or soon(lambda: shot.evaluate("(i) => i.naturalWidth") == 900))
+    shot.scroll_into_view_if_needed(); pg.wait_for_timeout(300); pg.screenshot(path=f"{OUT}/waiting-image.png")
+    files.get_by_role("button", name=f"Ver {names[2]} en grande").click()
+    big = pg.locator("[data-mawesi=attachment-preview]")
+    ok("se abre en grande", lambda: expect(big).to_be_visible())
+    pg.keyboard.press("a"); pg.wait_for_timeout(400)
+    ok("con la imagen en grande, la A no aprueba", lambda: state("ok") == "In Review")
+    pg.keyboard.press("Escape")
+    ok("y se cierra con Escape", lambda: expect(big).to_have_count(0))
+    files.get_by_role("button", name=names[0], exact=True).click()
+    ok("lo que no se puede ver se ofrece para descargar", lambda: expect(files).to_contain_text("Descárgalo para abrirlo.") or expect(files.get_by_role("link", name="Descargar")).to_be_visible())
+    row("m2").click()
+    ok("una imagen dañada lo dice", lambda: expect(files).to_contain_text("Descárgalo para abrirlo."))
+    row("m3").click()
+    ok("sin archivos no hay sección", lambda: expect(pane.locator("h2")).to_have_text("Entrega 3 para aprobar junta") or expect(files).to_have_count(0))
     row("due").click()
     ok("una vencida sin comentarios lo dice", lambda: expect(pane).to_contain_text("No tiene comentarios."))
 
@@ -155,6 +227,55 @@ with sync_playwright() as p:
     ok("aprobada en el servidor", lambda: soon(lambda: state("ok") == "Approved"))
     undo(f"{key['ok']} pasó a «Approved»")
     ok("deshacer la vuelve a revisión", lambda: expect(row("ok")).to_have_count(1) or state("ok") == "In Review")
+
+    # ---- Con el teclado
+    row("ok").click()
+    expect(pane.locator(".ProseMirror")).to_be_visible(); pg.wait_for_timeout(1100)
+    pg.keyboard.press("g"); pg.keyboard.press("a"); pg.wait_for_timeout(600)
+    ok("«g» y «a» seguidas son de Plane: no aprueban", lambda: state("ok") == "In Review")
+    pg.goto(URL, wait_until="networkidle"); row("ok").click()
+    expect(pane.locator(".ProseMirror")).to_be_visible(); pg.wait_for_timeout(1100)
+    pg.keyboard.press("d")
+    ok("la D abre el motivo, con el cursor y sin escribir la letra", lambda: expect(pane.get_by_role("textbox")).to_be_focused() or expect(pane.get_by_role("textbox")).to_have_value(""))
+    pg.keyboard.type("a"); pg.wait_for_timeout(400)
+    ok("escribir una a no aprueba", lambda: expect(pane.get_by_role("textbox")).to_have_value("a") or state("ok") == "In Review")
+    press("Cancelar"); pg.wait_for_timeout(1100)
+    pg.keyboard.press("a"); pg.keyboard.press("a")
+    ok("la A aprueba", lambda: expect(toast(f"{key['ok']} pasó a «Approved»")).to_be_visible() or state("ok") == "Approved")
+    pg.wait_for_timeout(800)
+    ok("y solo una, aunque se apriete dos veces", lambda: len([k for k in ("back", "m1", "m2", "m3", "m4", "m5") if state(k) != "In Review"]) == 0)
+    undo(f"{key['ok']} pasó a «Approved»")
+    ok("vuelve a revisión", lambda: expect(row("ok")).to_have_count(1))
+
+    # ---- Varias juntas: solo las que se marcan, y no la que cambió después de marcarla
+    bar = pg.locator("[data-mawesi=waiting-marked]")
+    box = lambda k: pg.get_by_role("checkbox", name=f"Marcar {key[k]} para aprobar")
+    ok("solo se marca lo que se puede aprobar", lambda: pg.get_by_role("checkbox").count() == 7)
+    for k in ("m1", "m2", "m3", "m4", "m5"):
+        box(k).check()
+    ok("dice cuántas hay marcadas", lambda: expect(bar).to_contain_text("5 marcadas"))
+    ok("marcar no cambia lo que se lee", lambda: expect(pane.locator("h2")).not_to_contain_text("Entrega 5"))
+    pg.screenshot(path=f"{OUT}/waiting-marked.png")
+    bar.get_by_role("button", name="Aprobar las marcadas").click()
+    ok("aprueba las cinco", lambda: expect(toast("5 tareas aprobadas")).to_be_visible(timeout=15000) or all(state(f"m{n}") == "Approved" for n in range(1, 6)))
+    ok("y no las demás", lambda: state("ok") == "In Review" and state("back") == "In Review")
+    ok("no queda nada marcado", lambda: expect(bar).to_have_count(0))
+    undo("5 tareas aprobadas")
+    ok("se deshacen las cinco", lambda: expect(toast("5 tareas volvieron a como estaban")).to_be_visible(timeout=15000) or all(state(f"m{n}") == "In Review" for n in range(1, 6)))
+    for k in ("m1", "m2", "m3"):
+        box(k).check()
+    call("PATCH", f"{A}/issues/{ids['m2']}/", {"state_id": next(k for k, v in states.items() if v == "Done")})
+
+    def refuse_m3(route):
+        if route.request.method == "PATCH":
+            route.fulfill(status=409, content_type="application/json", body=json.dumps({"mawesi": "dependency_blocked", "error": "Espera a otra tarea."}))
+        else:
+            route.continue_()
+    pg.route(f"**/issues/{ids['m3']}/", refuse_m3)
+    bar.get_by_role("button", name="Aprobar las marcadas").click()
+    ok("la que cambió y la frenada no se aprueban, y dice cuáles", lambda: expect(toast("No se aprobaron porque cambiaron o algo las frena")).to_contain_text(f"{key['m2']}, {key['m3']}", timeout=15000)
+        or [state(k) for k in ("m1", "m2", "m3")] == ["Approved", "Done", "In Review"])
+    pg.unroute(f"**/issues/{ids['m3']}/")
 
     # ---- Devolver
     row("back").click(); press("Devolver")
@@ -236,6 +357,15 @@ IssueComment.objects.create(issue=i, project_id=i.project_id, workspace_id=i.wor
     row("back").click()
     ok("en el celular, lo que se lee queda arriba de la lista", lambda: pane.bounding_box()["y"] < row("back").bounding_box()["y"])
     pg.wait_for_timeout(600); pg.screenshot(path=f"{OUT}/waiting-phone.png")
+    row("m4").click()
+    shown = lambda name: pane.get_by_role("button", name=name, exact=True).evaluate("(b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }")
+    ok("la entrega es más larga que la pantalla", lambda: soon(lambda: pane.bounding_box()["height"] > 900))
+    for name in ("al llegar", "a mitad de la lectura"):
+        ok(f"en el celular, aprobar y devolver están a la vista: {name}", lambda: soon(lambda: shown("Aprobar") and shown("Devolver"), 5))
+        pg.screenshot(path=f"{OUT}/waiting-phone-long.png")
+        pane.locator(".ProseMirror p").nth(14).scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+    press("Devolver")
+    ok("y el formulario no queda tapado", lambda: expect(pane.get_by_role("textbox")).to_be_in_viewport())
     ok("sin errores en la página", lambda: errors == [] or print(errors) or False)
     call("PATCH", "/api/users/me/profile/", {"language": "en"})
     call("DELETE", f"{A}/")

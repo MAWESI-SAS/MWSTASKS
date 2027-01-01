@@ -50,3 +50,22 @@ export const ago = (iso: string, locale: string, now = new Date()) => {
   const day = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day");
   return days === 0 ? `${day}, ${at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}` : day;
 };
+
+type TKey = Pick<KeyboardEvent, "key" | "repeat" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "timeStamp">;
+/** Lo que Plane espera la segunda tecla de sus atajos: "g" y después "a" lleva a otra pantalla, no aprueba. */
+const SEQUENCE_MS = 1000;
+
+/**
+ * Qué decide una tecla: A aprueba, D devuelve. Solo suelta y sola: ni con Ctrl, ni mantenida, ni justo después de otra
+ * letra. Así tampoco se aprueban dos seguidas por apretarla dos veces. Hay que pasarle todas las teclas.
+ */
+export const keyReader = () => {
+  let last = -Infinity;
+  return (e: TKey): "approve" | "back" | null => {
+    if (e.key.length !== 1) return null;
+    const alone = !e.repeat && e.timeStamp - last > SEQUENCE_MS;
+    last = e.timeStamp;
+    if (!alone || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+    return { a: "approve" as const, d: "back" as const }[e.key.toLowerCase()] ?? null;
+  };
+};

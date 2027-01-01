@@ -10,8 +10,8 @@ import { observer } from "mobx-react";
 import type { ComponentProps } from "react";
 import { useT } from "../i18n";
 import { Icon, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, getFileURL, useIssueDetail } from "../plane";
-import { Download, MoreHorizontal, Trash2, X } from "../ui/icons";
-import { MODAL_WIDTH, MawesiModal } from "../ui/modal";
+import { MoreHorizontal, Trash2 } from "../ui/icons";
+import { ImageModal } from "../ui/image-modal";
 
 type Props = { attachmentId: string; disabled?: boolean; issueServiceType?: Parameters<typeof useIssueDetail>[0]; onBroken: () => void };
 
@@ -66,17 +66,7 @@ export const AttachmentTile = observer(function AttachmentTile({ attachmentId, d
           </Menu>
         </div>
       )}
-      <MawesiModal isOpen={open} onClose={() => setOpen(false)} width={MODAL_WIDTH.IMAGE}>
-        <div className="flex items-center gap-3 px-4 py-3" data-mawesi="attachment-preview">
-          <span className="min-w-0 grow truncate text-14 font-medium">{name}</span>
-          <a href={url} target="_blank" rel="noopener noreferrer" className="flex shrink-0 items-center gap-1 text-13 text-accent-primary hover:underline">
-            <Download className="size-3.5" />
-            {t("detail.download")}
-          </a>
-          <IconButton variant="ghost" size="lg" icon={X} aria-label={t("detail.close")} onClick={() => setOpen(false)} />
-        </div>
-        <img src={url} alt={name} className="mx-auto max-h-[80vh] max-w-full rounded-b-lg object-contain" />
-      </MawesiModal>
+      <ImageModal isOpen={open} onClose={() => setOpen(false)} name={name} url={url} />
     </div>
   );
 });
