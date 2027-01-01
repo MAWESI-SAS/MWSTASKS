@@ -144,6 +144,11 @@ with sync_playwright() as p:
     press = lambda name: pane.get_by_role("button", name=name, exact=True).click()
     toast = lambda text: pg.get_by_text(text, exact=False).last
 
+    def told(text, timeout=5000):
+        """Salió el aviso. Dura 5 s y con el mouse encima espera: así lo que se comprueba antes de deshacer no corre contra el reloj."""
+        note = pg.get_by_role("dialog").filter(has_text=text)
+        expect(note).to_be_visible(timeout=timeout); note.hover()
+
     def undo(text):
         """Deshace desde su propio aviso (puede haber varios apilados), que se tiene que cerrar: si no, se podría deshacer dos veces."""
         note = pg.get_by_role("dialog").filter(has_text=text)
@@ -212,7 +217,7 @@ with sync_playwright() as p:
     row("back").click(); row("ask").click()
     ok("lo escrito sigue ahí al volver", lambda: expect(pane.get_by_label("Tu respuesta")).to_have_value("Solo las suyas.\n<b>Gracias</b>"))
     press("Responder")
-    ok("responder avisa a quién", lambda: expect(toast("Respuesta enviada a Ana Rojas")).to_be_visible())
+    ok("responder avisa a quién", lambda: told("Respuesta enviada a Ana Rojas"))
     ok("y la quita de la lista", lambda: expect(row("ask")).to_have_count(0))
     ok("queda abierta la siguiente", lambda: expect(pane.locator("h2")).to_have_text("Avisar cuando un contrato vence en 30 días"))
     ok("con el foco en su título", lambda: expect(pane.locator("h2")).to_be_focused())
@@ -223,7 +228,7 @@ with sync_playwright() as p:
 
     # ---- Aprobar
     row("ok").click(); press("Aprobar")
-    ok("aprobar dice a qué estado pasó", lambda: expect(toast(f"{key['ok']} pasó a «Approved»")).to_be_visible())
+    ok("aprobar dice a qué estado pasó", lambda: told(f"{key['ok']} pasó a «Approved»"))
     ok("aprobada en el servidor", lambda: soon(lambda: state("ok") == "Approved"))
     undo(f"{key['ok']} pasó a «Approved»")
     ok("deshacer la vuelve a revisión", lambda: expect(row("ok")).to_have_count(1) or state("ok") == "In Review")
@@ -241,11 +246,10 @@ with sync_playwright() as p:
     ok("escribir una a no aprueba", lambda: expect(pane.get_by_role("textbox")).to_have_value("a") or state("ok") == "In Review")
     press("Cancelar"); pg.wait_for_timeout(1100)
     pg.keyboard.press("a"); pg.keyboard.press("a")
-    ok("la A aprueba", lambda: expect(toast(f"{key['ok']} pasó a «Approved»")).to_be_visible() or state("ok") == "Approved")
-    pg.wait_for_timeout(800)
-    ok("y solo una, aunque se apriete dos veces", lambda: len([k for k in ("back", "m1", "m2", "m3", "m4", "m5") if state(k) != "In Review"]) == 0)
+    ok("la A aprueba", lambda: told(f"{key['ok']} pasó a «Approved»") or state("ok") == "Approved")
     undo(f"{key['ok']} pasó a «Approved»")
     ok("vuelve a revisión", lambda: expect(row("ok")).to_have_count(1))
+    ok("y solo una, aunque se apriete dos veces", lambda: all(state(k) == "In Review" for k in ("back", "m1", "m2", "m3", "m4", "m5")))
 
     # ---- Varias juntas: solo las que se marcan, y no la que cambió después de marcarla
     bar = pg.locator("[data-mawesi=waiting-marked]")
@@ -258,7 +262,7 @@ with sync_playwright() as p:
     ok("marcar no cambia lo que se lee", lambda: pane.locator("h2").inner_text() == reading)
     pg.screenshot(path=f"{OUT}/waiting-marked.png")
     bar.get_by_role("button", name="Aprobar las marcadas").click()
-    ok("aprueba las cinco", lambda: expect(toast("5 tareas aprobadas")).to_be_visible(timeout=15000) or all(state(f"m{n}") == "Approved" for n in range(1, 6)))
+    ok("aprueba las cinco", lambda: told("5 tareas aprobadas", 15000) or all(state(f"m{n}") == "Approved" for n in range(1, 6)))
     ok("y no las demás", lambda: state("ok") == "In Review" and state("back") == "In Review")
     ok("no queda nada marcado", lambda: expect(bar).to_have_count(0))
     undo("5 tareas aprobadas")
@@ -299,7 +303,7 @@ with sync_playwright() as p:
     pg.unroute(f"**/issues/{ids['back']}/")
     who = issue("back")["assignee_ids"]
     press("Devolver")
-    ok("devolver avisa", lambda: expect(toast(f"{key['back']} volvió a «In Progress» con tu comentario")).to_be_visible())
+    ok("devolver avisa", lambda: told(f"{key['back']} volvió a «In Progress» con tu comentario"))
     ok("devuelta, con el comentario y los mismos responsables", lambda: state("back") == "In Progress" and any("8:00" in c for c in comments("back")) and issue("back")["assignee_ids"] == who)
     undo(f"{key['back']} volvió a «In Progress»")
     ok("deshacer borra el comentario y vuelve el estado", lambda: expect(row("back")).to_have_count(1) or soon(lambda: state("back") == "In Review" and not any("8:00" in c for c in comments("back"))))
@@ -365,6 +369,12 @@ IssueComment.objects.create(issue=i, project_id=i.project_id, workspace_id=i.wor
         ok(f"en el celular, aprobar y devolver están a la vista: {name}", lambda: soon(lambda: shown("Aprobar") and shown("Devolver"), 5))
         pg.screenshot(path=f"{OUT}/waiting-phone-long.png")
         pane.locator(".ProseMirror p").nth(14).scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+    row("m3").click(); press("Aprobar")
+    note = pg.get_by_role("dialog").filter(has_text=f"{key['m3']} pasó a «Approved»")
+    expect(note).to_be_visible()
+    row("m4").click()
+    ok("el aviso para deshacer no tapa los botones", lambda: soon(lambda: shown("Aprobar") and shown("Devolver"), 3) and note.is_visible())
+    pg.screenshot(path=f"{OUT}/waiting-phone-undo.png")
     press("Devolver")
     ok("y el formulario no queda tapado", lambda: expect(pane.get_by_role("textbox")).to_be_in_viewport())
     ok("sin errores en la página", lambda: errors == [] or print(errors) or False)

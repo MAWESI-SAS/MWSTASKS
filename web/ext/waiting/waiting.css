@@ -429,7 +429,7 @@
   line-height: 16px;
   opacity: 0.75;
 }
-@media (hover: none) {
+@media (hover: none), (max-width: 820px) {
   .mw-turn-button kbd {
     display: none;
   }
@@ -529,5 +529,9 @@
   }
   .mw-turn-do > .mw-turn-buttons .mw-turn-button {
     padding-inline: 14px;
+  }
+  /* El aviso con "Deshacer", encima de los botones y de la barra de abajo del diseño nuevo. */
+  [data-mw-turn] [role="region"][aria-live="polite"].fixed {
+    bottom: calc(78px + var(--mw-nav-height, 0px) + env(safe-area-inset-bottom));
   }
 }

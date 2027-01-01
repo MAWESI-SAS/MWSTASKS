@@ -84,6 +84,12 @@ const WaitingPage = observer(function WaitingPage() {
   useEffect(() => {
     if (settled) title.current?.focus({ preventScroll: true });
   }, [settled]);
+  // Los avisos los dibuja Plane fuera de esta pantalla: con la marca, en el celular salen encima de los botones (waiting.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-mw-turn", "");
+    return () => root.removeAttribute("data-mw-turn");
+  }, []);
 
   const pick = (key: string) => {
     setPicked(key);
