@@ -60,7 +60,7 @@ const Pdf = ({ file, onBroken }: { file: TAttached; onBroken: () => void }) => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onBroken cambia en cada dibujo; el archivo no
   }, [from]);
-  return src ? <iframe className="mw-turn-pdf" src={`${src}#view=FitH`} title={file.attributes.name} /> : <div className="mw-turn-pdf" aria-busy="true" />;
+  return src ? <iframe className="mw-turn-pdf" src={`${src}#navpanes=0&view=FitH`} title={file.attributes.name} /> : <div className="mw-turn-pdf" aria-busy="true" />;
 };
 
 export const Files = ({ ws, item }: { ws: string; item: TItem }) => {

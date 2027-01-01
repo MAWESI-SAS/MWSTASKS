@@ -182,7 +182,7 @@ with sync_playwright() as p:
     ok("los archivos, lo más nuevo primero", lambda: expect(files.locator("li")).to_have_text(names))
     viewer = pg.evaluate("navigator.pdfViewerEnabled")
     if viewer:
-        ok("el PDF se ve en el panel, sin descargarlo", lambda: expect(files.locator("iframe")).to_have_attribute("src", re.compile("^blob:.*#view=FitH$")))
+        ok("el PDF se ve en el panel, sin descargarlo", lambda: expect(files.locator("iframe")).to_have_attribute("src", re.compile("^blob:.*#navpanes=0&view=FitH$")))
         pg.wait_for_timeout(1500); files.scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/waiting-pdf.png")
     files.get_by_role("button", name=names[2], exact=True).click()
     shot = files.locator(".mw-turn-shot img")
@@ -251,10 +251,11 @@ with sync_playwright() as p:
     bar = pg.locator("[data-mawesi=waiting-marked]")
     box = lambda k: pg.get_by_role("checkbox", name=f"Marcar {key[k]} para aprobar")
     ok("solo se marca lo que se puede aprobar", lambda: pg.get_by_role("checkbox").count() == 7)
+    reading = pane.locator("h2").inner_text()
     for k in ("m1", "m2", "m3", "m4", "m5"):
         box(k).check()
     ok("dice cuántas hay marcadas", lambda: expect(bar).to_contain_text("5 marcadas"))
-    ok("marcar no cambia lo que se lee", lambda: expect(pane.locator("h2")).not_to_contain_text("Entrega 5"))
+    ok("marcar no cambia lo que se lee", lambda: pane.locator("h2").inner_text() == reading)
     pg.screenshot(path=f"{OUT}/waiting-marked.png")
     bar.get_by_role("button", name="Aprobar las marcadas").click()
     ok("aprueba las cinco", lambda: expect(toast("5 tareas aprobadas")).to_be_visible(timeout=15000) or all(state(f"m{n}") == "Approved" for n in range(1, 6)))
@@ -273,7 +274,7 @@ with sync_playwright() as p:
             route.continue_()
     pg.route(f"**/issues/{ids['m3']}/", refuse_m3)
     bar.get_by_role("button", name="Aprobar las marcadas").click()
-    ok("la que cambió y la frenada no se aprueban, y dice cuáles", lambda: expect(toast("No se aprobaron porque cambiaron o algo las frena")).to_contain_text(f"{key['m2']}, {key['m3']}", timeout=15000)
+    ok("la que cambió y la frenada no se aprueban, y dice cuáles", lambda: expect(toast("No se aprobaron porque cambiaron o algo las frena")).to_contain_text(re.compile(f"(?=.*{key['m2']}\\b)(?=.*{key['m3']}\\b)"), timeout=15000)
         or [state(k) for k in ("m1", "m2", "m3")] == ["Approved", "Done", "In Review"])
     pg.unroute(f"**/issues/{ids['m3']}/")
 
