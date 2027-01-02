@@ -158,6 +158,13 @@ with sync_playwright() as p:
     ok("al llegar al último, carga su editor", lambda: expect(last.locator(".ProseMirror")).to_be_visible(timeout=10000))
     ok("con su formato", lambda: expect(last.locator(".ProseMirror h3")).to_contain_text("Avance"))
     pg.screenshot(path=f"{OUT}/agent-comments.png")
+    # Quien los leyó todos no puede quedar con un editor abierto por comentario: el siguiente clic tarda segundos.
+    for i in range(MANY - 1, -1, -2):
+        block.nth(i).evaluate("(el) => el.scrollIntoView({ block: 'start' })"); pg.wait_for_timeout(80)
+    ok("al recorrerlos todos, los que quedan lejos cierran su editor", lambda: soon(lambda: 0 < editors.count() < 30))
+    after = tab("Historial").evaluate(CLICK); tab("Comentarios").evaluate(CLICK)
+    print("del clic al siguiente cuadro después de recorrerlos, en ms:", after)
+    ok("y el clic sigue respondiendo en menos de 1 s", lambda: after < 1000)
     middle = block.nth(MANY // 2).get_attribute("id")
     pg.goto("about:blank"); pg.goto(f"{BASE}/{WS}/browse/{key['long']}/#{middle}", wait_until="domcontentloaded")
     inside = lambda: pg.evaluate("(id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return !!r && r.top > 0 && r.top < innerHeight }", middle)

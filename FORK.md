@@ -239,9 +239,15 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 - Sin franja: si ningún empleado AI tiene que ver, si está cancelada, y en los estados que no dicen de quién es el turno (bloqueada, pruebas de usuario…).
 - Se pide al abrir la tarea, al cambiar el estado, los responsables o los comentarios, y cada minuto.
 
-**Comentarios.** Plane usa un editor entero por comentario. Con 147, cambiar de pestaña congelaba el navegador varios segundos. `detail/lazy-text.tsx` muestra el texto sin formato y carga el editor 700 px antes de que se vea.
-Plane desplaza una sola vez hasta el comentario de un enlace (`#comment-<id>`), y los editores que se cargan en el camino corren el
-destino: ese comentario se carga de entrada y se mantiene a la vista hasta que la página se queda quieta o la persona hace algo.
+**Comentarios** (`detail/lazy-text.tsx`). Plane usa un editor entero por comentario, y cada editor que se cierra obliga a calcular de
+nuevo los estilos de toda la lista: con 147, cambiar de pestaña congelaba el navegador varios segundos.
+
+- El editor se carga 700 px antes de que el comentario se vea y se cierra a los 3000 px. Mientras tanto va su texto sin formato.
+- La tarjeta lleva `content-visibility: auto`, puesto por código en el elemento con el id del comentario. Se saca al editarlo, porque
+  recortaría la lista de menciones.
+- El comentario de un enlace (`#comment-<id>`) se carga de entrada y se mantiene a la vista hasta que la página se queda quieta: Plane
+  desplaza una sola vez, y lo que se carga en el camino corre el destino.
+- Si Plane cambia los ids `<id>` o `comment-<id>` de `comments/card`, los comentarios cargan todos su editor, como antes.
 
 - E2E `web/e2e/agent.py`.
 
