@@ -1,5 +1,5 @@
-"""E2E del diseño nuevo: se prende y se apaga por dirección y por botón, no deja rastro al volver, y si falla vuelve solo al
-de siempre. Banda, tema, Inicio, menú lateral, secciones del proyecto, y en la tarea: título y datos en la banda, recorrido y "Pasar a…".
+"""E2E del diseño nuevo: es el de por defecto, se cambia por dirección y por botón, no deja rastro al volver, y si falla usa el
+de siempre en esa pestaña. Banda, tema, Inicio, menú lateral, secciones del proyecto, y en la tarea: título y datos en la banda, recorrido y "Pasar a…".
 
 Uso: RUN=<run> CHROME=<ruta-opcional> python3 web/e2e/design.py <carpeta-capturas>
 Necesita el workspace de smoke.py con el mismo RUN (mawesi-qa-<RUN>, proyecto CQA).
@@ -16,6 +16,7 @@ API = """async ([method, url, body]) => {
   return { status: r.status, data: await r.json().catch(() => null) };
 }"""
 STORED = "() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k === 'app_sidebar_collapsed' || k.startsWith('mawesi_design') && !k.includes('last_project')).sort())"
+NEW_PIECES = "[data-mawesi^=design-]:not([data-mawesi=design-go])"  # design-go es el botón de la barra de siempre
 MARKED = "() => document.documentElement.hasAttribute('data-mawesi-design')"
 checks = {}
 
@@ -81,27 +82,29 @@ with sync_playwright() as p:
     band, topbar = pg.locator("[data-mawesi=design-band]"), pg.locator("[data-mawesi=topbar]")
     side = pg.locator("#main-sidebar")
 
-    # Se pide antes de entrar: tiene que sobrevivir al inicio de sesión.
-    pg.goto(BASE + "/?diseno=nuevo")
-    ok("el pedido sale de la dirección", lambda: expect(pg).not_to_have_url(re.compile("diseno")))
+    # Sin pedir nada, en un navegador vacío
+    pg.goto(BASE + "/")
     pg.wait_for_selector("input[name=email]", timeout=90000); pg.fill("input[name=email]", "qa@mawesi.local"); pg.keyboard.press("Enter")
     pg.wait_for_selector("input[name=password]"); pg.fill("input[name=password]", "Mawesi-Prueba-2026!"); pg.keyboard.press("Enter")
-    ok("el pedido sobrevive al inicio de sesión", lambda: expect(band).to_be_visible(timeout=90000))
+    ok("sin pedir nada, el diseño nuevo", lambda: expect(band).to_be_visible(timeout=90000))
+    ok("y no queda guardado como si alguien lo hubiera elegido", lambda: pg.evaluate("() => localStorage.getItem('mawesi_design')") is None)
     call = lambda method, url, body=None: pg.evaluate(API, [method, url, body])
     call("PATCH", "/api/users/me/profile/", {"language": "es"})
     me = call("GET", "/api/users/me/")["data"]["id"]
     pid = next(x["id"] for x in call("GET", f"/api/workspaces/{WS}/projects/")["data"] if x["identifier"] == "CQA")
     A, HOME, BOARD = f"/api/workspaces/{WS}/projects/{pid}", f"{BASE}/{WS}/", f"{BASE}/{WS}/projects/{pid}/issues/"
 
-    # ---- El de siempre es el de por defecto: nada de lo nuevo
+    # ---- Quien elige el de siempre no ve nada de lo nuevo. Lo pide una vez, antes de entrar a otra pantalla, y queda guardado
     clean = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
     cp = clean.new_page()
     asked = []
     cp.on("request", lambda r: asked.append(r.url) if re.search(r"top-band|task-band|project-tabs|/trip/|home-view|/home/$", r.url) else None)
-    go(cp, BOARD); go(cp, HOME)
-    ok("sin pedirlo, el diseño de siempre", lambda: expect(cp.locator("[data-mawesi=topbar]")).to_be_visible())
-    ok("sin pedirlo, ni marca ni piezas nuevas", lambda: not cp.evaluate(MARKED) and cp.locator("[data-mawesi^=design-]").count() == 0)
-    ok("sin pedirlo, no descarga las piezas nuevas", lambda: asked == [])
+    go(cp, BOARD + "?diseno=anterior")
+    ok("el pedido sale de la dirección", lambda: expect(cp).not_to_have_url(re.compile("diseno")))
+    go(cp, HOME)
+    ok("con el de siempre, queda guardado", lambda: expect(cp.locator("[data-mawesi=topbar]")).to_be_visible())
+    ok("con el de siempre, ni marca ni piezas nuevas", lambda: not cp.evaluate(MARKED) and cp.locator(NEW_PIECES).count() == 0)
+    ok("con el de siempre, no descarga las piezas nuevas", lambda: asked == [])
     before = cp.evaluate(STORED)
     clean.close()
 
@@ -172,11 +175,18 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape")
 
     # ---- La tarea
-    issue = call("POST", f"{A}/issues/", {"name": TITLE, "description_html": "<p>Cuerpo de la tarea.</p>", "priority": "high"})["data"]
+    day = lambda n: pg.evaluate("(n) => { const d = new Date(Date.now() + n * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }", n)
+    issue = call("POST", f"{A}/issues/", {"name": TITLE, "description_html": "<p>Cuerpo de la tarea.</p>", "priority": "high", "target_date": day(0)})["data"]
+    # Plane pinta la fecha de hoy y la vencida en tonos oscuros, para fondo blanco: sobre la banda no se leían.
+    LIGHT = """(e) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b; }"""
+    due = lambda page: page.locator("[data-mawesi=design-task] [data-testid=work-item-due-date-select]").first.get_by_text(re.compile(r"20\d\d")).first
     I, URL = f"{A}/issues/{issue['id']}", f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/"
     go(pg, URL)
     task, trip = pg.locator("[data-mawesi=design-task]"), pg.locator("[data-mawesi=design-trip]")
     ok("el título está en la banda, una sola vez", lambda: expect(task.locator("textarea")).to_have_value(TITLE) or pg.locator("textarea").filter(has_text=TITLE).count() <= 1)
+    ok("la fecha de hoy se lee sobre la banda", lambda: due(pg).evaluate(LIGHT) > 0.45)
     ok("el recorrido empieza en quien la creó", lambda: expect(trip.locator("li")).to_have_count(1))
     ok("la tarea se desplaza entera, con una sola barra", lambda: pg.evaluate("""() => {
       const box = document.querySelector('[data-mawesi=task-layout]');
@@ -228,6 +238,7 @@ with sync_playwright() as p:
     pg.evaluate(BULK, [f"{A}/issues/{busy['id']}/comments/", [{"comment_html": LONG}] * 46])
     stickies = pg.evaluate(BULK, [f"/api/workspaces/{WS}/stickies/", [{"name": f"Nota {n}", "description_html": LONG} for n in range(30)]])
     old = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
+    aside = old.new_page(); go(aside, HOME + "?diseno=anterior"); aside.close()  # queda guardado para ese navegador
     for name, url, editors in (("una tarea con 46 comentarios", f"{BASE}/{WS}/browse/CQA-{busy['sequence_id']}/", 46), ("el Inicio con 30 notas", HOME, 30)):
         comments = url != HOME
         was, now = styling(old, url, editors, comments), styling(cx, url, editors, comments)
@@ -313,21 +324,35 @@ with sync_playwright() as p:
     pg.locator("[data-mawesi=design-back]").click()
     ok("el botón vuelve al diseño de siempre", lambda: expect(topbar).to_be_visible(timeout=90000))
     ok("en la misma pantalla", lambda: expect(pg).to_have_url(URL))
-    ok("sin rastro del nuevo", lambda: not pg.evaluate(MARKED) and pg.locator("[data-mawesi^=design-]").count() == 0)
+    ok("sin rastro del nuevo", lambda: not pg.evaluate(MARKED) and pg.locator(NEW_PIECES).count() == 0)
     ok("y el navegador como estaba", lambda: pg.evaluate(STORED) == before)
-    pg.goto(BOARD + "?diseno=nuevo"); ok("la dirección lo prende", lambda: expect(band).to_be_visible(timeout=90000))
-    pg.goto(BOARD + "?diseno=anterior"); ok("y la dirección lo apaga", lambda: expect(topbar).to_be_visible(timeout=90000))
+    pg.screenshot(path=f"{OUT}/diseno-anterior.png")
+    pg.locator("[data-mawesi=design-go]").click()
+    ok("el botón de la barra de siempre pasa al nuevo", lambda: expect(band).to_be_visible(timeout=90000))
+    ok("también en la misma pantalla", lambda: expect(pg).to_have_url(URL))
+    pg.goto(BOARD + "?diseno=anterior"); ok("la dirección vuelve al de siempre", lambda: expect(topbar).to_be_visible(timeout=90000))
+    pg.goto(BOARD + "?diseno=nuevo"); ok("y la dirección pasa al nuevo", lambda: expect(band).to_be_visible(timeout=90000))
 
-    fail = b.new_context(viewport={"width": 1440, "height": 900}, storage_state=cx.storage_state())
-    fp = fail.new_page(); fp.route(re.compile(r"/top-band[^/]*\.js"), lambda r: r.abort())
-    fp.goto(BOARD + "?diseno=nuevo")
+    fail = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
+    fp, BROKEN = fail.new_page(), re.compile(r"/top-band[^/]*\.js"); fp.route(BROKEN, lambda r: r.abort())
+    fp.goto(BOARD)
+    notice = fp.get_by_text("Volviste al diseño anterior").first
     ok("si la banda falla, vuelve sola al de siempre", lambda: expect(fp.locator("[data-mawesi=topbar]")).to_be_visible(timeout=90000))
-    ok("y lo avisa", lambda: expect(fp.get_by_text("Volviste al diseño anterior").first).to_be_visible())
+    ok("y lo avisa", lambda: expect(notice).to_be_visible())
     fp.screenshot(path=f"{OUT}/diseno-falla.png")
+    go(fp, BOARD)
+    ok("en esa pestaña sigue con el de siempre, sin repetir el aviso", lambda: expect(fp.locator("[data-mawesi=topbar]")).to_be_visible() or expect(notice).to_have_count(0))
+    after = fail.new_page(); go(after, BOARD)
+    ok("y en una pestaña nueva prueba otra vez el nuevo", lambda: expect(after.locator("[data-mawesi=design-band]")).to_be_visible())
+    after.close(); fp.unroute(BROKEN)
+    fp.locator("[data-mawesi=design-go]").click()
+    ok("o cuando la persona lo pide", lambda: expect(fp.locator("[data-mawesi=design-band]")).to_be_visible(timeout=90000))
     fail.close()
     part = b.new_context(viewport={"width": 1440, "height": 900}, storage_state=cx.storage_state())
     tp = part.new_page(); tp.route(re.compile("/trip/"), lambda r: r.fulfill(status=500, body="{}"))
+    call("PATCH", f"{I}/", {"target_date": day(-3)})
     go(tp, URL + "?diseno=nuevo")
+    ok("la fecha vencida se lee sobre la banda", lambda: due(tp).evaluate(LIGHT) > 0.45)
     ok("si falla el recorrido, la tarea sigue completa", lambda: expect(tp.locator("[data-mawesi=design-task] textarea")).to_have_value(TITLE + " editado"))
     ok("y se puede pasar igual", lambda: expect(tp.locator("[data-mawesi=design-pass]")).to_be_visible())
     tp.route(re.compile(r"/home/$"), lambda r: r.fulfill(status=500, body="{}"))

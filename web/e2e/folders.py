@@ -30,6 +30,7 @@ with sync_playwright() as p:
     names = lambda: sorted(m["name"] for m in pg.evaluate(API, ["GET", f"/api/workspaces/{WS}/projects/{pid}/modules/", None])["data"])
 
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2000)
+    pg.locator("[data-mawesi=design-menu][aria-expanded=false]").click()  # en el diseño nuevo el menú lateral arranca cerrado
     tree = pg.locator("[data-mawesi=module-tree]").first
     expect(tree).to_be_visible(timeout=10000)
     # 1. Una sola forma: el ítem "Módulos" del proyecto no se ve (la Tabla sí)

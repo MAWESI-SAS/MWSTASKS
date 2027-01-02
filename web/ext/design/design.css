@@ -270,6 +270,9 @@
     background-image: var(--mawesi-shell);
     background-attachment: fixed;
     --txt-danger-primary: #ffb09f;
+    /* La fecha de vencimiento: pasada y de hoy. Plane las pinta oscuras, para fondo blanco. */
+    --label-crimson-text: #ffb09f;
+    --label-yellow-text: #ffd98a;
     --mw-hole: #333372;
   }
   .mw-title:empty,

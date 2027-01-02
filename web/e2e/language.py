@@ -69,6 +69,8 @@ with sync_playwright() as p:
         call("PATCH", "/api/users/me/profile/", {"language": lang})
         pg.goto(detail, wait_until="domcontentloaded")
         ok(f"fecha_{lang}", lambda: expect(pg.get_by_text(due, exact=True).first).to_be_visible(timeout=20000))
+        if (menu := pg.locator("[data-mawesi=design-menu][aria-expanded=false]")).count():  # en el diseño nuevo arranca cerrado
+            menu.click()
         ok(f"menu_{lang}", lambda: expect(pg.locator("#main-sidebar").get_by_text(side, exact=True).first).to_be_visible())
         ok(f"miga_{lang}", lambda: expect(pg.get_by_role("link", name=crumb).first).to_be_visible())
         pg.screenshot(path=f"{OUT}/idioma-detalle-{lang}.png")
@@ -129,6 +131,7 @@ with sync_playwright() as p:
         fr = cx.new_page()
         fr.goto(f"{BASE}/{WS}/", wait_until="domcontentloaded")
         ok(f"entrada_{lang}", lambda: expect(fr.locator("html")).to_have_attribute("lang", lang, timeout=20000))
+        fr.locator("[data-mawesi=design-menu]").click(timeout=20000)
         fr.locator("button#extended-sidebar-toggle:visible").first.click(timeout=20000)
         names = lambda: set(fr.locator("a[href*='/mawesi/']").evaluate_all("(all) => all.map((a) => a.textContent.trim())"))
         checks[f"menu_propio_{lang}"] = soon(lambda: names() == OWN[lang]) or print(names()) or False
@@ -228,7 +231,7 @@ with sync_playwright() as p:
         ph.goto(detail, wait_until="domcontentloaded")
         ok(f"celular_cerrado_{n}", lambda: (expect(ph.get_by_role("link", name="CQA-").or_(ph.get_by_text(f"CQA-{issue['sequence_id']}")).first).to_be_attached(timeout=20000), expect(ph.locator("#main-sidebar")).to_have_attribute("aria-hidden", "true")))
     ph.screenshot(path=f"{OUT}/idioma-celular.png")
-    ph.get_by_role("button", name=re.compile("sidebar|barra lateral", re.I)).first.click()
+    ph.locator("[data-mawesi=design-menu]").click()
     ok("celular_abre", lambda: expect(ph.locator("#main-sidebar")).to_have_attribute("aria-hidden", "false"))
     b.close()
 print(checks)

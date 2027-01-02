@@ -182,14 +182,15 @@ desestructurarlos. Usar las funciones flecha del store raíz (p. ej. `useIssueDe
 
 ## Diseño nuevo (`ext/design/`)
 
-Los dos diseños viven en la misma versión y cada navegador usa uno. **El de siempre es el de por defecto.**
+Los dos diseños viven en la misma versión y cada navegador usa uno. **El nuevo es el de por defecto** (`DEFAULT` en `design/mode.ts`).
 
 | Qué | Cómo |
 |---|---|
-| Prenderlo | Abrir cualquier pantalla con `?diseno=nuevo` |
-| Volver | Botón "Diseño anterior" de la banda, o abrir cualquier pantalla con `?diseno=anterior` (sirve aunque la pantalla nueva no abra) |
-| Dónde se guarda | `localStorage` (`mawesi_design`). Ni la base ni una versión nueva lo cambian |
-| Si la banda falla | `design/boundary.tsx` vuelve solo al de siempre y lo avisa. Si falla otra pieza, desaparece esa pieza |
+| Pasar al de siempre | Botón "Diseño anterior" de la banda, o abrir cualquier pantalla con `?diseno=anterior` (sirve aunque la pantalla nueva no abra) |
+| Pasar al nuevo | Botón "Diseño nuevo" de la barra de siempre, o `?diseno=nuevo` |
+| Volver al de siempre para todos | Cambiar `DEFAULT`, o volver a una imagen anterior al cambio: quien no eligió no tiene nada guardado |
+| Dónde se guarda | `localStorage` (`mawesi_design`), y solo lo que la persona eligió. Ni la base ni una versión nueva lo cambian |
+| Si la banda falla | `design/boundary.tsx` pasa solo al de siempre y lo avisa. Vale para esa pestaña (`sessionStorage`): no cambia lo elegido, así una falla de un momento no deja a nadie en el de siempre. Si falla otra pieza, desaparece esa pieza |
 
 - `design/mode.ts` lee el diseño una sola vez, antes de dibujar. También cuida la marca en `<html>`: React la borra al arrancar. Cambiarlo siempre recarga la página: no queda nada del otro.
 - Todo `design/design.css` cuelga de `:root[data-mawesi-design="new"]` (`web/tests/design.test.ts` falla si una regla queda afuera). Los envoltorios eligen al cargar (`isNew ? Next : …`): con el de siempre no se dibuja nada nuevo ni se descarga el código de la banda, las pestañas, el recorrido o el Inicio. Sí hay 2 o 3 archivos compartidos más por pantalla (entre 18 y 25 KB de 6,3 MB), por cómo se reparte el código.
