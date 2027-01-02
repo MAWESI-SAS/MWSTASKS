@@ -1,6 +1,6 @@
 """E2E de idioma, etiquetas y celular: login en el idioma del navegador, menús y fechas según el perfil,
 casillas de horas con nombre y menú cerrado al entrar desde un celular. También los nombres del menú y los temas de
-Ctrl + K en la primera entrada, y que las invitaciones se lean.
+Ctrl + K en la primera entrada, y que las invitaciones se lean y estén en el idioma de la persona.
 
 Usa el sprint que deja capacity.py en el mismo workspace.
 
@@ -93,13 +93,45 @@ with sync_playwright() as p:
         ok(f"temas_{lang}", lambda: expect(fr.locator("[cmdk-item]")).to_have_text(THEMES[lang]))
         cx.close()
 
-    # 2c) Las pantallas de invitación tienen fondo propio: el texto no queda sobre el degradado del marco
-    for path in ("invitations", "workspace-invitations"):
-        pg.goto(f"{BASE}/{path}/", wait_until="domcontentloaded")
-        title = pg.get_by_text("No pending invites").or_(pg.get_by_text("This invitation link is not active anymore.")).first
-        ok(f"invitacion_{path}", lambda: expect(title).to_be_visible(timeout=20000))
-        checks[f"fondo_{path}"] = title.evaluate("""(e) => { for (; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return true; } return false; }""")
-        pg.screenshot(path=f"{OUT}/idioma-{path}.png")
+    # 2c) Pantallas de invitación, también con el navegador en otro idioma que el perfil: textos en el idioma del perfil y fondo
+    # propio (sin él, el texto queda sobre el degradado del marco). Las invitaciones son respuestas simuladas: no se invita a nadie
+    GUEST = {"id": "00000000-0000-4000-8000-000000000001", "email": "qa@mawesi.local", "role": 15, "accepted": False, "responded_at": None,
+             "workspace": {"id": "00000000-0000-4000-8000-000000000002", "name": "Equipo de compras", "slug": "equipo-de-compras", "logo_url": None}}
+    LINK = f"workspace-invitations/?invitation_id={GUEST['id']}&slug=equipo-de-compras&token=x"
+    HELP = {"es": "organizas el trabajo de tu equipo en MWSTASKS.", "en": "in your MWSTASKS account."}
+    SCREENS = {
+        "es": [("pendiente", LINK, {}, ["Te invitaron a Equipo de compras", HELP["es"], "Aceptar", "Ignorar"]),
+               ("aceptada", LINK, {"accepted": True, "responded_at": "2027-01-02T10:00:00Z"}, ["Ya formas parte de Equipo de compras", HELP["es"], "Ir al inicio"]),
+               ("vencida", "workspace-invitations/", {}, ["Este enlace de invitación ya no está activo.", HELP["es"], "Ir al inicio", "Dar una estrella a Plane en GitHub", "Unirse a la comunidad de Plane", "O empezar con un proyecto vacío"]),
+               ("lista", "invitations/", {}, ["Únete a un espacio de trabajo", "Equipo de compras", "Miembro", "Aceptar y unirse", "Ir a inicio"])],
+        "en": [("pendiente", LINK, {}, ["You have been invited to Equipo de compras", HELP["en"], "Accept", "Ignore"]),
+               ("lista", "invitations/", {}, ["Join a workspace", "Member", "Accept & Join"])],
+    }
+    OWN_BACKGROUND = """(e) => { for (; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return true; } return false; }"""
+    # Plane admite 30 cargas por minuto por IP: estas pantallas reciben una copia de la respuesta
+    instance = pg.request.get(f"{BASE}/api/instances/").json()
+
+    def invitation_screen(cx, name, path, changes, texts):
+        sc = cx.new_page()
+        sc.route("**/api/instances/", lambda r: r.fulfill(json=instance))
+        sc.route("**/api/users/me/workspaces/invitations/", lambda r: r.fulfill(json=[GUEST]))
+        sc.route("**/api/workspaces/equipo-de-compras/invitations/**", lambda r: r.fulfill(json={**GUEST, **changes}))
+        sc.goto(f"{BASE}/{path}", wait_until="domcontentloaded")
+        ok(f"invitacion_{name}", lambda: [expect(sc.get_by_text(x, exact=x[0].isupper())).to_be_visible(timeout=20000) for x in texts])
+        checks[f"fondo_{name}"] = sc.get_by_text(texts[0]).first.evaluate(OWN_BACKGROUND)
+        sc.screenshot(path=f"{OUT}/idioma-invitacion-{name}.png")
+        sc.close()
+
+    for lang, locale in (("es", "en-US"), ("en", "es-CO")):
+        call("PATCH", "/api/users/me/profile/", {"language": lang})
+        cx = b.new_context(viewport={"width": 1280, "height": 800}, locale=locale, storage_state={"cookies": pg.context.storage_state()["cookies"], "origins": []})
+        for name, path, changes, texts in SCREENS[lang]:
+            invitation_screen(cx, f"{name}_{lang}", path, changes, texts)
+        cx.close()
+    # Sin sesión, como llega quien abre el enlace del correo por primera vez: manda el navegador
+    cx = b.new_context(viewport={"width": 1280, "height": 800}, locale="es-CO")
+    invitation_screen(cx, "sin_sesion", "workspace-invitations/", {}, ["Este enlace de invitación ya no está activo.", "Ir al inicio"])
+    cx.close()
 
     # 3) Cada casilla de horas de Capacidad dice de quién es
     pg.goto(f"{BASE}/{WS}/projects/{pid}/mawesi-capacidad/", wait_until="domcontentloaded")

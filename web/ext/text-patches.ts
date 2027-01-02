@@ -258,11 +258,26 @@ export const TEXT_PATCHES: TextPatch[] = [
   // Sin fondo propio, el texto oscuro quedaba sobre el degradado del marco (theme/shell.css). El mismo fondo que "Crear espacio de trabajo".
   {
     file: "apps/web/app/(all)/invitations/page.tsx",
-    rules: [['"flex h-full flex-col gap-y-2 overflow-hidden sm:flex-row sm:gap-y-0"', '"flex h-full flex-col gap-y-2 overflow-hidden bg-surface-1 sm:flex-row sm:gap-y-0"']],
+    rules: [
+      ['"flex h-full flex-col gap-y-2 overflow-hidden sm:flex-row sm:gap-y-0"', '"flex h-full flex-col gap-y-2 overflow-hidden bg-surface-1 sm:flex-row sm:gap-y-0"'],
+      IMPORT_TPLANE,
+      ["{ROLE[invitation.role]}", "{tPlane(ROLE[invitation.role])}"],
+    ],
   },
   {
     file: "apps/web/app/(all)/workspace-invitations/page.tsx",
-    rules: [['"flex h-full w-full flex-col items-center justify-center px-3"', '"flex h-full w-full flex-col items-center justify-center bg-surface-1 px-3"']],
+    rules: [
+      ['"flex h-full w-full flex-col items-center justify-center px-3"', '"flex h-full w-full flex-col items-center justify-center bg-surface-1 px-3"'],
+      // Toda la pantalla está escrita en inglés. useTranslation() la vuelve a dibujar cuando llega el idioma del perfil.
+      ['import { SLUG_REGEX } from "@plane/utils";', 'import { SLUG_REGEX } from "@plane/utils";\nimport { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ["const { data: currentUser } = useUser();", "const { data: currentUser } = useUser();\n  useTranslation();"],
+      [/title=\{`(You have been invited to |You are already a member of )\$\{invitationDetail\.workspace\.name\}`\}/g, 'title={tPlane("$1") + invitationDetail.workspace.name}'],
+      [/title="(INVITATION NOT FOUND|This invitation link is not active anymore\.)"/g, 'title={tPlane("$1")}'],
+      [/description="(Your workspace is where [^"]+ in your )Plane account\."/g, `description={tPlane("$1${PRODUCT_NAME} account.")}`],
+      ['!currentUser ? "Sign in to continue" : "Continue to home"', 'tPlane(!currentUser ? "Sign in to continue" : "Continue to home")'],
+      [/label: "(Accept|Ignore)"/g, 'label: tPlane("$1")'],
+      [/label="([^"]+)"/g, 'label={tPlane("$1")}'],
+    ],
   },
   // Tablero: columnas de 336px (en 1440px entraban 3 de 7). 280px y las vacías de 200px (siguen recibiendo tarjetas).
   {

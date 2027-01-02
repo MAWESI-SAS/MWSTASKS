@@ -52,7 +52,10 @@ export const PropertiesPanel = observer(function PropertiesPanel({ workspaceSlug
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
 
   if (!canWrite) return null;
-  if (properties.length === 0 && types.length === 0) return action ? <div className="flex justify-end">{action}</div> : null;
+  // Los campos llegan después que el menú "⋯": con y sin ellos se dibuja la misma estructura. Si cambiara, React desmontaría
+  // el menú y se cerraría solo, con la persona eligiendo.
+  const hasFields = properties.length > 0 || types.length > 0;
+  if (!hasFields && !action) return null;
 
   /** Se ve al instante y se guarda en orden; si el servidor lo rechaza, vuelve solo ese campo. */
   const save = async (propertyId: string, value: TValue) => {
@@ -91,12 +94,12 @@ export const PropertiesPanel = observer(function PropertiesPanel({ workspaceSlug
   const auto = issueType?.source && issueType.source !== "issue" && current ? `${t("types.auto")}: ${current.name}` : t("types.auto");
 
   return (
-    <div data-mawesi="properties-panel">
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        <h5 className="text-body-xs-medium">{t("fields.title")}</h5>
+    <div data-mawesi={hasFields ? "properties-panel" : undefined}>
+      <div className={`flex min-h-7 items-center gap-2 ${hasFields ? "justify-between" : "justify-end"}`}>
+        {hasFields && <h5 className="text-body-xs-medium">{t("fields.title")}</h5>}
         {action}
       </div>
-      <div className={`mt-2 grid gap-x-6 gap-y-2 @lg:grid-cols-2 ${disabled ? "opacity-60" : ""}`}>
+      <div className={`grid gap-x-6 gap-y-2 @lg:grid-cols-2 ${hasFields ? "mt-2" : ""} ${disabled ? "opacity-60" : ""}`}>
         {types.length > 0 && (
           <div data-mawesi-field="__type" data-type={current?.name ?? ""} data-source={issueType?.source ?? ""}>
             <FieldRow icon={Shapes} name={t("types.field_label")} description={current?.description}>
