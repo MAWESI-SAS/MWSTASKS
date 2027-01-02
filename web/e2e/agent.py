@@ -129,7 +129,8 @@ with sync_playwright() as p:
     pg.reload(); ok("al contestar deja de esperar", lambda: shows("working", "Trabajando", "Vega Código"))
     states = {s["name"]: s["id"] for s in call("GET", f"{A}/states/")["data"]}
     call("PATCH", f"{A}/issues/{ids['review']}/", {"state_id": states["In Progress"]})
-    browse("review"); ok("devuelta: dice que no la retomó", lambda: soon(lambda: "Todavía no la retomó" in (strip.text_content() if strip.count() else "") or pg.reload() and False, 20))
+    soon(lambda: call("GET", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{ids['review']}/agent/")["data"]["status"]["returned"], 30)  # el historial lo escribe el worker
+    browse("review"); ok("devuelta: dice que no la retomó", lambda: shows("idle", "Sin empezar", "Todavía no la retomó."))
 
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/?peekProject={pid}&peekIssue={ids['working']}&peekId={ids['working']}", wait_until="domcontentloaded")
     pg.get_by_text("Medir la consulta").first.wait_for(timeout=30000)
@@ -167,7 +168,7 @@ with sync_playwright() as p:
     mine_id = call("POST", f"{A}/issues/{ids['long']}/comments/", {"comment_html": "<p>Mi comentario</p>"})["data"]["id"]
     pg.goto("about:blank"); pg.goto(f"{BASE}/{WS}/browse/{key['long']}/#comment-{mine_id}", wait_until="domcontentloaded")
     own = pg.locator(f"[id='comment-{mine_id}']"); expect(own.locator(".ProseMirror")).to_be_visible(timeout=40000)
-    card = pg.locator(f"[id='{mine_id}']"); card.hover()
+    card = pg.locator(f"[id='{mine_id}']").first; card.hover()
     card.get_by_role("button").last.click(); pg.get_by_role("menuitem", name=re.compile("Editar|Edit")).click()
     field = own.locator(".ProseMirror[contenteditable=true]"); field.click(); pg.keyboard.press("End"); pg.keyboard.type(" corregido"); pg.keyboard.press("Enter")
     ok("editar un comentario sigue igual", lambda: expect(own.locator(".ProseMirror[contenteditable=false]")).to_have_text("Mi comentario corregido", timeout=15000))

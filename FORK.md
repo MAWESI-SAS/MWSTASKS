@@ -240,6 +240,8 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 - Se pide al abrir la tarea, al cambiar el estado, los responsables o los comentarios, y cada minuto.
 
 **Comentarios.** Plane usa un editor entero por comentario. Con 147, cambiar de pestaña congelaba el navegador varios segundos. `detail/lazy-text.tsx` muestra el texto sin formato y carga el editor 700 px antes de que se vea.
+Plane desplaza una sola vez hasta el comentario de un enlace (`#comment-<id>`), y los editores que se cargan en el camino corren el
+destino: ese comentario se carga de entrada y se mantiene a la vista hasta que la página se queda quieta o la persona hace algo.
 
 - E2E `web/e2e/agent.py`.
 
