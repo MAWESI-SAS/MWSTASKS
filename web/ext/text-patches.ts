@@ -197,6 +197,11 @@ export const TEXT_PATCHES: TextPatch[] = [
     ],
   },
   // Adjuntos en grilla: primero las imágenes (miniaturas, ver overrides/issues/attachment-list-item.tsx).
+  // Cada comentario carga su editor recién cuando está cerca de verse.
+  {
+    file: "apps/web/components/comments/card/display.tsx",
+    rules: [['import { LiteTextEditor } from "@/components/editor/lite-text";', 'import { LazyText as LiteTextEditor } from "@mawesi/comment-text";']],
+  },
   {
     file: "apps/web/components/issues/attachment/attachment-item-list.tsx",
     rules: [

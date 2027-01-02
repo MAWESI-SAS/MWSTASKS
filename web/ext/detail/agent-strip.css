@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026-present MAWESI S.A.S.
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * La franja de la tarea (detail/agent-strip.tsx). Se ve igual con los dos diseños. El estado se lee en la etiqueta: el
+ * color solo acompaña.
+ */
+.mw-agent {
+  --agent-ink: var(--txt-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-layer-1);
+  color: var(--txt-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+.mw-agent .mw-face {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.mw-agent p {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mw-agent strong {
+  margin-right: 8px;
+  color: var(--agent-ink);
+  font-weight: 600;
+}
+.mw-agent time {
+  flex: none;
+  color: var(--txt-tertiary);
+  font-size: 13px;
+}
+.mw-agent[data-state="working"] {
+  --agent-ink: var(--txt-accent-primary);
+}
+.mw-agent[data-state="delivered"] {
+  --agent-ink: var(--txt-success-primary);
+}
+.mw-agent[data-state="waiting"] {
+  --agent-ink: var(--txt-warning-primary);
+}
+.mw-agent[data-mine] {
+  border-color: var(--border-warning-strong);
+  background: var(--bg-warning-subtle);
+  color: var(--txt-primary);
+}

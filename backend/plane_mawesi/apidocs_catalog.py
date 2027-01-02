@@ -186,6 +186,15 @@ CATALOG = {
                             "since": "2027-01-04T13:00:00Z", "until": "2027-01-04T17:30:00Z", "minutes": 270}],
               "people": {"<uuid>": {"name": "Ana Rojas", "avatar_url": None, "is_ai": False}},
               "agents": ["<uuid>"], "day_minutes": 540}),
+    ("GET", I + "agent/"): op(
+        "En qué está el empleado AI", "`status` es `null` si ningún empleado AI tiene que ver con la tarea. `state`: `idle` "
+        "(sin empezar), `working` (trabajando), `waiting` (espera a una persona) o `delivered` (entregada). `people`: a quiénes "
+        "espera; vacío, a cualquiera del proyecto. `asked`: espera una respuesta; si no, que aprueben o devuelvan. `returned`: "
+        "sin empezar porque una persona la devolvió.", MEMBERS,
+        resp={"status": {"state": "waiting", "agent": UUID2, "since": "2027-01-04T13:00:00Z", "last_at": "2027-01-04T13:00:00Z",
+                         "people": [UUID], "asked": True, "returned": False},
+              "people": {UUID: {"name": "Ana Rojas", "avatar_url": None, "is_ai": False},
+                         UUID2: {"name": "Backend Dev", "avatar_url": None, "is_ai": True}}}),
     # Plantillas, repetición, reglas
     ("GET", P + "templates/"): op("Plantillas de tarea", "", MEMBERS, resp=[TEMPLATE]),
     ("POST", P + "templates/"): op("Crear una plantilla", "Prioridades: urgent, high, medium, low, none.", MEMBERS,

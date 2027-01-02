@@ -32,7 +32,7 @@ Tabla viva: `web/ext/replacements.ts`. Guardias en `web/vite.ext.config.ts`:
 | `components/navigation/top-navigation-root` | `overrides/navigation/top-navigation-root.tsx`: envuelve la barra superior en `.mawesi-topbar` (`display: contents`, sin cambiar el layout) para pintarla en blanco sobre el gradiente. Con el diseño nuevo dibuja `design/top-band.tsx` en su lugar |
 | `components/core/app-header` | `overrides/core/app-header.tsx`: diseño nuevo: el encabezado de cada pantalla es parte de la banda y, dentro de un proyecto, lleva sus secciones como pestañas (`design/project-tabs.tsx`, con la lista de Plane `use-navigation-items`). Diseño de siempre: el de Plane tal cual |
 | `components/home/root` | `overrides/home/root.tsx`: diseño nuevo: mapa de tareas y "Tus tareas" alrededor del Inicio de Plane (ver "Diseño nuevo"). Con el de siempre devuelve el de Plane sin envolver |
-| `components/issues/title-input`, `components/issues/issue-detail/detail-meta-row` | `overrides/issues/title-input.tsx` y `detail-meta-row.tsx`: diseño nuevo: en la página de la tarea, un portal los lleva a la banda (`design/slots.ts`); en la vista rápida quedan donde Plane los pone. Diseño de siempre: los de Plane tal cual |
+| `components/issues/title-input`, `components/issues/issue-detail/detail-meta-row` | `overrides/issues/title-input.tsx` y `detail-meta-row.tsx`: diseño nuevo: en la página de la tarea, un portal los lleva a la banda (`design/slots.ts`); en la vista rápida quedan donde Plane los pone. Diseño de siempre: los de Plane tal cual. `detail-meta-row` agrega debajo, en los dos diseños, la franja del empleado AI (`detail/agent-strip.tsx`) |
 | `components/workspace/sidebar/project-navigation` | `overrides/workspace/project-navigation.tsx`: pasa la prop `additionalNavigationItems` (existe en Plane, CE no la usa) con el ítem "Tabla" y dibuja debajo el árbol "Carpeta > Lista" (`folders/module-tree.tsx`), armado con los módulos `"Carpeta / Lista"`. Solo en el modo de menú "acordeón" (el de por defecto). El árbol es la única forma de ordenar listas: menús "⋯" para crear/renombrar/mover/borrar (`folders/tree-dialog.tsx`; mismos permisos que la API de módulos: crear/editar admin y miembro, borrar admin o creador) y el ítem "Módulos" de Plane se oculta con CSS (`folders/tree.css`, dentro de `[data-mawesi=project-nav]`) porque Plane lo arma en `baseNavigation` sin prop para quitarlo. Respeta el interruptor `module_view` del proyecto. Los ítems propios salen de `projects/nav-items.ts` |
 | `components/issues/issue-layouts/properties/all-properties` | `overrides/issues/all-properties.tsx`: chip de horas al final de las propiedades de la tarjeta (tablero y lista). El contenedor de Plane queda en `contents` para compartir el flex. Los totales se piden en lote por proyecto (`worklog/totals.ts`). Pasa a Plane `displayProperties` apagando las propiedades sin valor (prioridad, fechas, responsables, etiquetas, estimado, lista, ciclo) y la lista/ciclo de la ruta actual, como Linear; el estado se apaga solo cuando la vista está agrupada por estado (lee `group_by` de `useIssues(useIssueStoreType()).issuesFilter`) |
 | `components/issues/issue-layouts/kanban/default` | `overrides/kanban/kanban-default.tsx`: con `group_by=state` y sin subgrupos, las columnas vacías arrancan plegadas (franja de 44px de Plane). En `collapsedGroups.group_by` se guarda lo que la persona eligió: `<estado>` = la plegó, `open:<estado>` = la abrió (`board/folding.ts`). Envuelve `handleCollapsedGroups` |
@@ -171,6 +171,7 @@ desestructurarlos. Usar las funciones flecha del store raíz (p. ej. `useIssueDe
 | `issue-detail/description-overflow.tsx`, `issue-activity/root.tsx`, `sidebar-sections.tsx`, `sidebar-group.tsx`, `parent-select.tsx`, `issue-detail-widgets/action-buttons.tsx` y `attachment/attachment-item-list.tsx` (en memoria, `ext/text-patches.ts`, sección "Detalle de la tarea") | Descripción entera (Plane la corta a 140 px), comentarios primero y con su cantidad, un solo grupo "Detalles" en dos columnas donde entra, la autoría en un renglón, botones de la barra con texto, adjuntos en grilla con las imágenes primero. Lo que importan esos archivos sale de `ext/detail/plane-hooks.ts` (alias `@mawesi/detail`). E2E `detail.py` |
 | `kanban/default.tsx`, `kanban/block.tsx`, `kanban/swimlanes.tsx`, `modules/(detail)/[moduleId]/page.tsx` y `modules/(detail)/header.tsx` (en memoria, `ext/text-patches.ts`, sección "Diseño") | Columnas del tablero de 280px (vacías 200px) en vez de 350px; título de la tarjeta en hasta 2 líneas (`kanban/block.tsx`); panel de la lista cerrado por defecto (`module_sidebar_collapsed` = `"true"`). El build falla si Plane cambia el texto |
 
+| `comments/card/display.tsx` (en memoria, `ext/text-patches.ts`) | El texto de cada comentario sale de `ext/detail/lazy-text.tsx` (alias `@mawesi/comment-text`), que carga el editor de Plane recién cuando el comentario está cerca de verse. E2E `agent.py` |
 | `issue-detail/root.tsx` (en memoria, `ext/text-patches.ts`, sección "Detalle de la tarea") | `data-mawesi="task-layout"` en el contenedor y `<TaskBand>` adentro (alias `@mawesi/design`, `ext/design/plane-hooks.tsx`): la banda de la tarea del diseño nuevo. Mientras está, marca el contenedor con `data-mw-task`. Con el de siempre no dibuja nada |
 | `components/home/user-greetings.tsx` (en memoria, misma sección) | `data-mawesi="home-greeting"` en el saludo de Plane: el diseño nuevo lo esconde, porque tiene el suyo |
 
@@ -204,8 +205,8 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 
 | Grupo | Cuándo aparece | Cuándo se va |
 |---|---|---|
-| Te preguntaron | Alguien te mencionó en un comentario de una tarea abierta y no comentaste después | Al comentar |
-| Para aprobar | Está en revisión, el último comentario es de un empleado AI y eres responsable | Al cambiar de estado, o si comenta una persona |
+| Te preguntaron | Alguien te mencionó en un comentario de una tarea abierta | Al comentar o al cambiar el estado |
+| Para aprobar | Está en revisión, el último comentario es de un empleado AI, y eres responsable o ese comentario te nombra | Al cambiar de estado, o si comenta una persona |
 | Vencidas | Está a tu nombre, abierta, y su fecha ya pasó | Al cambiar la fecha o cerrarla |
 | Sin dueño | Como "Para aprobar", pero ninguna persona del proyecto es responsable. La ve todo el proyecto | Cuando alguien la toma |
 
@@ -220,6 +221,27 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 - Teclas: A aprueba y D devuelve (`keyReader` en `logic.ts`). No hacen nada hasta que el comentario se ve, al escribir, con una ventana abierta, ni dentro del segundo que sigue a otra letra: Plane usa secuencias ("g" y "a" lleva a otra pantalla).
 - Aprobar varias: se aprueba lo marcado tal como estaba al marcarlo. Lo que cambió desde entonces, o lo que el servidor frena, no se aprueba y el aviso dice cuáles son. Van de a una, para no cargar el servidor.
 - E2E `web/e2e/waiting.py`.
+
+## Empleados AI en la tarea (`plane_mawesi/mentions.py`, `plane_mawesi/agent_status.py`, `ext/detail/agent-strip.tsx`)
+
+**Menciones.** Los empleados AI escriben por la API, y su "@Ana Rojas" llega como texto: Plane no le avisa a nadie.
+
+- `urls.COMMENTS` repite las 3 rutas de Plane que crean comentarios, con `_link_mentions` delante: si quien escribe es un empleado AI, cada "@Nombre" que corresponde a **una sola persona** del proyecto se vuelve la mención que arma el editor de Plane. Todo lo demás lo hace Plane. Contrato: `test_contrato_plane.py`.
+- Se cambia el pedido y no el comentario guardado, porque `IssueComment.save()` saca de ese HTML el texto plano y la copia en `Description`.
+- Ante la duda el texto queda igual: nombre de pila repetido (los empleados AI también cuentan), otro apellido, código y enlaces. Mencionar a un empleado AI no se convierte.
+- Si algo falla, el comentario se publica como llegó.
+- El correo y el aviso los manda Plane, y solo desde la ruta de la web (`/api/workspaces/…`), que es por donde escriben los empleados AI. Desde `/api/v1/` la mención llega a "Te toca", sin correo: Plane no avisa desde ahí.
+
+**Franja.** `GET /api/mawesi/workspaces/<slug>/projects/<id>/issues/<id>/agent/` da en qué está el empleado AI: sin empezar, trabajando, espera a una persona o entregada. No guarda nada.
+
+- Usa los mismos nombres de estado que "Te toca" (`waiting.py`) y las mismas reglas: si la franja dice que espera a una persona, a ella le aparece en "Te toca". Lo cubre `test_agent_status.py::test_la_franja_y_te_toca_dicen_lo_mismo`.
+- Una mención queda contestada cuando la persona comenta o cambia el estado.
+- Sin franja: si ningún empleado AI tiene que ver, si está cancelada, y en los estados que no dicen de quién es el turno (bloqueada, pruebas de usuario…).
+- Se pide al abrir la tarea, al cambiar el estado, los responsables o los comentarios, y cada minuto.
+
+**Comentarios.** Plane usa un editor entero por comentario. Con 147, cambiar de pestaña congelaba el navegador varios segundos. `detail/lazy-text.tsx` muestra el texto sin formato y carga el editor 700 px antes de que se vea.
+
+- E2E `web/e2e/agent.py`.
 
 ## Backend
 
