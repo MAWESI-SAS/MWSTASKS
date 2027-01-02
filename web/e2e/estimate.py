@@ -60,12 +60,13 @@ with sync_playwright() as p:
     expect(panel.locator("[data-mawesi=estimate-reset]")).to_have_count(0, timeout=10000)
     checks["vuelve_a_automatico"] = call("GET", f"{mw}/estimate/")["data"]["remaining_minutes"] == 150
 
-    # 4. Chip en la tarjeta: hecho / estimado
-    pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2500)
-    row = pg.locator(f"#issue-{issue['id']}")
-    chip = row.locator("[data-mawesi=hours-chip]")
-    expect(chip).to_be_visible(timeout=15000)
-    checks["chip_hecho_sobre_estimado"] = chip.inner_text().strip() == "1,5 / 4 h"
+    # 4. Chip en la tarjeta: hecho / estimado, con los decimales del idioma del perfil (el navegador está en es-CO)
+    chip = pg.locator(f"#issue-{issue['id']}").locator("[data-mawesi=hours-chip]")
+    for lang, text in (("es", "1,5 / 4 h"), ("en", "1.5 / 4 h")):
+        call("PATCH", "/api/users/me/profile/", {"language": lang})
+        pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2500)
+        expect(chip).to_be_visible(timeout=15000)
+        checks[f"chip_hecho_sobre_estimado_{lang}"] = chip.inner_text().strip() == text
     pg.screenshot(path=f"{OUT}/estimate-chip.png")
     b.close()
 print(checks)

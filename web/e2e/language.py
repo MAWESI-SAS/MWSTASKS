@@ -93,9 +93,9 @@ with sync_playwright() as p:
                ("link", "deleted", "https://example.com", "", "quitó un enlace", "deleted link"),
                ("attachment", "created", "", "foto.png", "adjuntó un archivo en la tarea.", "to the work item."),
                ("None", "created", "", "", "te asignó la tarea.", "the work item and assigned it to you.")]
-    me = call("GET", "/api/users/me/")["data"]
+    me, space = call("GET", "/api/users/me/")["data"], call("GET", f"/api/workspaces/{WS}/")["data"]["id"]
     one = lambda n, field, verb, before, after: {
-        "id": f"00000000-0000-4000-8000-{n:012d}", "project": pid, "sender": "in_app:issue_activities", "created_at": f"2027-01-02T10:{n:02d}:00Z", "read_at": None,
+        "id": f"00000000-0000-4000-8000-{n:012d}", "workspace": space, "project": pid, "sender": "in_app:issue_activities", "created_at": f"2027-01-02T10:{n:02d}:00Z", "read_at": None,
         "archived_at": None, "snoozed_till": None, "is_inbox_issue": False, "is_mentioned_notification": False, "entity_identifier": issue["id"], "entity_name": "issue",
         "triggered_by_details": {"id": me["id"], "display_name": "Ana", "first_name": "Ana", "last_name": "", "avatar_url": "", "is_bot": False},
         "data": {"issue": {"id": issue["id"], "sequence_id": issue["sequence_id"], "identifier": "CQA", "name": f"Aviso {n}", "state_name": "Todo", "state_group": "unstarted"},
@@ -110,15 +110,17 @@ with sync_playwright() as p:
     for lang, said in (("es", 4), ("en", 5)):
         call("PATCH", "/api/users/me/profile/", {"language": lang})
         pg.goto(f"{BASE}/{WS}/notifications/", wait_until="domcontentloaded")
+        ok(f"avisos_{lang}", lambda: expect(pg.get_by_text("Aviso 0")).to_be_visible(timeout=20000))
         for x in NOTICES:
-            ok(f"aviso_{x[0]}_{lang}", lambda: expect(pg.locator("body")).to_contain_text(re.compile(r"Ana\s+" + re.sub(r"\\? ", r"\\s+", re.escape(x[said]))), timeout=20000))
+            ok(f"aviso_{x[0]}_{lang}", lambda: expect(pg.locator("body")).to_contain_text(re.compile(r"Ana\s+" + re.sub(r"\\? ", r"\\s+", re.escape(x[said])))))
         pg.screenshot(path=f"{OUT}/idioma-avisos-{lang}.png")
         for path, names in HEADERS[lang]:
             pg.goto(f"{BASE}/{WS}/projects/{pid}/{path}", wait_until="domcontentloaded")
             ok(f"encabezado_{path.split('/')[0]}_{lang}", lambda: [expect(pg.locator("main, body").first.get_by_text(n, exact=True).filter(visible=True).first).to_be_visible(timeout=20000) for n in names])
         pg.screenshot(path=f"{OUT}/idioma-lista-{lang}.png")
         pg.goto(f"{BASE}/{WS}/analytics/overview/", wait_until="domcontentloaded")
-        ok(f"analisis_{lang}", lambda: [expect(pg.get_by_text(n, exact=True).first).to_be_visible(timeout=20000) for n in (("Ciclos", "Páginas", "Vistas") if lang == "es" else ("Cycles", "Pages", "Views"))])
+        ok(f"analisis_{lang}", lambda: [expect(pg.get_by_text(n, exact=True).filter(visible=True).first).to_be_visible(timeout=20000) for n in (("Ciclos", "Páginas", "Vistas") if lang == "es" else ("Cycles", "Pages", "Views"))])
+        pg.screenshot(path=f"{OUT}/idioma-analisis-{lang}.png")
 
     # 2b) Primera entrada desde un navegador sin idioma guardado: los nombres del menú, el "Más" y los temas de Ctrl + K van
     # en el idioma del perfil, aunque el navegador hable otro
@@ -132,8 +134,8 @@ with sync_playwright() as p:
         fr.goto(f"{BASE}/{WS}/", wait_until="domcontentloaded")
         ok(f"entrada_{lang}", lambda: expect(fr.locator("html")).to_have_attribute("lang", lang, timeout=20000))
         fr.locator("[data-mawesi=design-menu]").click(timeout=20000)
-        fr.locator("button#extended-sidebar-toggle:visible").first.click(timeout=20000)
-        names = lambda: set(fr.locator("a[href*='/mawesi/']").evaluate_all("(all) => all.map((a) => a.textContent.trim())"))
+        fr.locator("#main-sidebar button#extended-sidebar-toggle").click(timeout=20000)
+        names = lambda: set(fr.locator("a[href*='/mawesi/']").evaluate_all("(all) => all.filter((a) => !a.closest('[data-mawesi=design-band]')).map((a) => a.textContent.trim())"))
         checks[f"menu_propio_{lang}"] = soon(lambda: names() == OWN[lang]) or print(names()) or False
         fr.keyboard.press("Escape"); fr.keyboard.press("Control+k")
         fr.locator("[cmdk-input]").fill("tema" if lang == "es" else "theme")

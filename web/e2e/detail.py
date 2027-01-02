@@ -114,11 +114,11 @@ with sync_playwright() as p:
     ok("borra_una", lambda: expect(tiles).to_have_count(1, timeout=10000))
     ok("cuenta_de_nuevo", lambda: expect(links.locator("[data-mawesi=to-attachments]")).to_have_text("2 adjuntos", timeout=10000))
 
-    # 3. Columna derecha: un solo desplazamiento y los vacíos plegados, con el número justo
+    # 3. Columna derecha: sin barra propia (la tarea se desplaza entera, ver design.py) y los vacíos plegados, con el número justo
     total = len(call("GET", f"{ext}/properties/")["data"])
     drawn, toggle = side.locator("[data-mawesi-field]:not([data-mawesi-field=__type])"), side.locator("[data-mawesi=fields-toggle]")
     ok("numero_de_vacios", lambda: expect(toggle).to_contain_text(str(total)) or drawn.count() == 0)
-    ok("un_solo_desplazamiento", lambda: side.evaluate(SCROLLERS) == 1)
+    ok("sin_barra_propia", lambda: side.evaluate(SCROLLERS) == 0)
     toggle.click()
     ok("muestra_los_vacios", lambda: expect(drawn).to_have_count(total))
     box = side.locator(f'[data-mawesi-field="{FIELDS[0]}"] input')

@@ -157,6 +157,12 @@ export const TEXT_PATCHES: TextPatch[] = [
       ["export { FALLBACK_LANGUAGE,", "export { i18nInstance, FALLBACK_LANGUAGE,"],
     ],
   },
+  // Plane pide el perfil y lanza el cambio de idioma sin esperarlo: en un navegador sin idioma guardado, lo que se dibuja una
+  // sola vez (avisos, fechas, bandeja) quedaba en el del navegador. Toda la app ya espera al perfil (authentication-wrapper).
+  {
+    file: "apps/web/store/user/profile.store.ts",
+    rules: [["void setLanguage(userProfile.language as TLanguage);", "await setLanguage(userProfile.language as TLanguage).catch(() => undefined);"]],
+  },
   // Plane copia los nombres del menú dentro de un useMemo: los nuestros (ver nav.ts) quedaban en el idioma de la carga y no
   // cambiaban al llegar el del perfil. Con el idioma entre las dependencias, se copian otra vez.
   {

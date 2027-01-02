@@ -39,9 +39,9 @@ with sync_playwright() as p:
     call("POST", f"{base}/cycles/{cid}/cycle-issues/", {"issues": [issue["id"]]})
     call("PUT", f"/api/mawesi/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/estimate/", {"original_minutes": 100 * 60})
 
-    # 1. Menú del proyecto → Capacidad, con el ciclo vigente elegido
+    # 1. Pestañas del proyecto → Capacidad, con el ciclo vigente elegido
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2000)
-    pg.locator(f"a[href*='/projects/{pid}/mawesi-capacidad']:visible").first.click()
+    pg.locator("[data-mawesi=design-tabs] a[href*='/mawesi-capacidad']").click()
     page = pg.locator("[data-mawesi=capacity]")
     expect(page).to_be_visible(timeout=15000)
     current = call("GET", f"/api/mawesi/workspaces/{WS}/projects/{pid}/capacity/cycles/")["data"]["current_id"]
