@@ -1,6 +1,7 @@
 """E2E de idioma, etiquetas y celular: login en el idioma del navegador, menús y fechas según el perfil,
 casillas de horas con nombre y menú cerrado al entrar desde un celular. También los nombres del menú y los temas de
-Ctrl + K en la primera entrada, y que las invitaciones se lean y estén en el idioma de la persona.
+Ctrl + K en la primera entrada, la búsqueda de Ctrl + K, el saludo del Inicio de siempre, el historial de la tarea, los avisos
+y los encabezados que Plane trae en inglés, y que las invitaciones se lean y estén en el idioma de la persona.
 
 Usa el sprint que deja capacity.py en el mismo workspace.
 
@@ -61,6 +62,9 @@ with sync_playwright() as p:
     pid = next(x["id"] for x in call("GET", f"/api/workspaces/{WS}/projects/")["data"] if x["identifier"] == "CQA")
     issue = call("POST", f"/api/workspaces/{WS}/projects/{pid}/issues/", {"name": "Idioma E2E", "start_date": "2027-01-05", "target_date": "2027-01-08"})["data"]
     detail, fields = f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/", f"{BASE}/{WS}/settings/projects/{pid}/mawesi-campos/"
+    call("PATCH", f"/api/workspaces/{WS}/projects/{pid}/issues/{issue['id']}/", {"priority": "high", "start_date": None})
+    HISTORY = {"es": ("Historial", ["creó la tarea.", "cambió la prioridad a Alta", "quitó la fecha de inicio"]),
+               "en": ("Activity", ["created the work item.", "set the priority to high", "removed the start date"])}
     for lang, due, side, crumb, own in (("es", "8 ene 2027", "Proyectos", "Elementos de trabajo", ("Campos", "Reglas", "Tablero")), ("en", "Jan 8, 2027", "Projects", "Work items", ("Fields", "Rules", "Board"))):
         call("PATCH", "/api/users/me/profile/", {"language": lang})
         pg.goto(detail, wait_until="domcontentloaded")
@@ -68,10 +72,51 @@ with sync_playwright() as p:
         ok(f"menu_{lang}", lambda: expect(pg.locator("#main-sidebar").get_by_text(side, exact=True).first).to_be_visible())
         ok(f"miga_{lang}", lambda: expect(pg.get_by_role("link", name=crumb).first).to_be_visible())
         pg.screenshot(path=f"{OUT}/idioma-detalle-{lang}.png")
+        story = pg.locator("[data-mawesi-section=activity]").first
+        story.get_by_text(HISTORY[lang][0], exact=True).first.click()
+        ok(f"historial_{lang}", lambda: [expect(story).to_contain_text(x, timeout=20000) for x in HISTORY[lang][1]])
+        story.screenshot(path=f"{OUT}/idioma-historial-{lang}.png")
         pg.locator("[data-testid=work-item-due-date-select]").first.click()
         ok(f"calendario_{lang}", lambda: expect(pg.get_by_role("grid").first).to_contain_text("lu" if lang == "es" else "Mo", timeout=8000))
         pg.goto(fields, wait_until="domcontentloaded")
         ok(f"ajustes_{lang}", lambda: [expect(pg.get_by_role("link", name=n, exact=True).first).to_be_visible(timeout=20000) for n in own])
+
+    # 2a) Los avisos (respuesta simulada: uno de cada clase) y los encabezados de Ciclos, Páginas, una lista y Análisis
+    NOTICES = [("state", "updated", "Todo", "Listo", "cambió el estado a Listo.", "updated state to Listo."),
+               ("priority", "updated", "none", "high", "cambió la prioridad a Alta.", "updated priority to high."),
+               ("target_date", "updated", "", "2027-01-08", "cambió la fecha límite al 8 ene 2027.", "set due date Jan 8, 2027."),
+               ("assignees", "updated", "", "Luis", "asignó a Luis.", "added assignee Luis."),
+               ("labels", "updated", "Rojo", "", "quitó la etiqueta Rojo.", "removed label Rojo."),
+               ("comment", "created", "", "<p>Hola</p>", "comentó Hola.", "commented Hola."),
+               ("link", "deleted", "https://example.com", "", "quitó un enlace", "deleted link"),
+               ("attachment", "created", "", "foto.png", "adjuntó un archivo en la tarea.", "to the work item."),
+               ("None", "created", "", "", "te asignó la tarea.", "the work item and assigned it to you.")]
+    me = call("GET", "/api/users/me/")["data"]
+    one = lambda n, field, verb, before, after: {
+        "id": f"00000000-0000-4000-8000-{n:012d}", "project": pid, "sender": "in_app:issue_activities", "created_at": f"2027-01-02T10:{n:02d}:00Z", "read_at": None,
+        "archived_at": None, "snoozed_till": None, "is_inbox_issue": False, "is_mentioned_notification": False, "entity_identifier": issue["id"], "entity_name": "issue",
+        "triggered_by_details": {"id": me["id"], "display_name": "Ana", "first_name": "Ana", "last_name": "", "avatar_url": "", "is_bot": False},
+        "data": {"issue": {"id": issue["id"], "sequence_id": issue["sequence_id"], "identifier": "CQA", "name": f"Aviso {n}", "state_name": "Todo", "state_group": "unstarted"},
+                 "issue_activity": {"id": f"00000000-0000-4000-9000-{n:012d}", "actor": me["id"], "field": field, "verb": verb, "old_value": before, "new_value": after, "issue_comment": ""}}}
+    inbox = {"results": [one(n, *x[:4]) for n, x in enumerate(NOTICES)], "count": len(NOTICES), "total_count": len(NOTICES), "total_pages": 1,
+             "next_cursor": "300:1:0", "prev_cursor": "300:-1:1", "next_page_results": False, "prev_page_results": False, "extra_stats": None, "grouped_by": None, "sub_grouped_by": None}
+    pg.route(re.compile(r"/users/notifications/\?"), lambda r: r.fulfill(json=inbox))
+    modules = f"/api/workspaces/{WS}/projects/{pid}/modules/"
+    listed = (call("GET", modules)["data"] or [None])[0] or call("POST", modules, {"name": "Idioma / Lista"})["data"]
+    HEADERS = {"es": [("cycles/", ["Ciclos"]), ("pages/", ["Páginas", "Agregar página"]), (f"modules/{listed['id']}/", ["Mostrar", "Análisis", "Agregar elemento de trabajo"])],
+               "en": [("cycles/", ["Cycles"]), ("pages/", ["Pages", "Add page"]), (f"modules/{listed['id']}/", ["Display", "Analytics", "Add work item"])]}
+    for lang, said in (("es", 4), ("en", 5)):
+        call("PATCH", "/api/users/me/profile/", {"language": lang})
+        pg.goto(f"{BASE}/{WS}/notifications/", wait_until="domcontentloaded")
+        for x in NOTICES:
+            ok(f"aviso_{x[0]}_{lang}", lambda: expect(pg.locator("body")).to_contain_text(re.compile(r"Ana\s+" + re.sub(r"\\? ", r"\\s+", re.escape(x[said]))), timeout=20000))
+        pg.screenshot(path=f"{OUT}/idioma-avisos-{lang}.png")
+        for path, names in HEADERS[lang]:
+            pg.goto(f"{BASE}/{WS}/projects/{pid}/{path}", wait_until="domcontentloaded")
+            ok(f"encabezado_{path.split('/')[0]}_{lang}", lambda: [expect(pg.locator("main, body").first.get_by_text(n, exact=True).filter(visible=True).first).to_be_visible(timeout=20000) for n in names])
+        pg.screenshot(path=f"{OUT}/idioma-lista-{lang}.png")
+        pg.goto(f"{BASE}/{WS}/analytics/overview/", wait_until="domcontentloaded")
+        ok(f"analisis_{lang}", lambda: [expect(pg.get_by_text(n, exact=True).first).to_be_visible(timeout=20000) for n in (("Ciclos", "Páginas", "Vistas") if lang == "es" else ("Cycles", "Pages", "Views"))])
 
     # 2b) Primera entrada desde un navegador sin idioma guardado: los nombres del menú, el "Más" y los temas de Ctrl + K van
     # en el idioma del perfil, aunque el navegador hable otro
@@ -92,6 +137,41 @@ with sync_playwright() as p:
         fr.locator("[cmdk-item]").filter(has_text=re.compile("tema|theme", re.I)).first.click()
         ok(f"temas_{lang}", lambda: expect(fr.locator("[cmdk-item]")).to_have_text(THEMES[lang]))
         cx.close()
+
+    # 2b bis) La búsqueda de Ctrl + K y el saludo del Inicio, con el navegador en otro idioma que el perfil. Las opciones van
+    # antes que los resultados: "tema" está en "sistema", y "Cambiar tema" quedaba debajo de todas esas tareas. Se mira cuando
+    # el servidor ya respondió: antes no hay con qué confundirse.
+    extra = [call("POST", f"/api/workspaces/{WS}/projects/{pid}/issues/", {"name": f"Revisar el sistema theme {n}"})["data"]["id"] for n in range(12)]
+    SEARCH = {"es": ("tema", "Cambiar tema de la interfaz", 'Resultados de "tema" en el espacio de trabajo:', "Elementos de trabajo"),
+              "en": ("theme", "Change interface theme", 'Search results for "theme" in workspace:', "Work items")}
+    DAYS = {"es": r"(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo), \d{1,2} [a-z]+\.? \d\d:\d\d", "en": r"[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} \d\d:\d\d"}
+    GREETS = {"es": r"^(Buenos días|Buenas tardes|Buenas noches), ", "en": r"^Good (morning|afternoon|evening), "}
+    for lang, locale in (("es", "en-US"), ("en", "es-CO")):
+        call("PATCH", "/api/users/me/profile/", {"language": lang})
+        cx = b.new_context(viewport={"width": 1440, "height": 900}, locale=locale, storage_state={"cookies": pg.context.storage_state()["cookies"], "origins": []})
+        fr = cx.new_page()
+        term, command, head, group = SEARCH[lang]
+        for design in ("anterior", "nuevo"):
+            fr.goto(f"{BASE}/{WS}/?diseno={design}", wait_until="networkidle")
+            if design == "anterior":
+                hello = fr.locator("[data-mawesi=home-greeting]")
+                ok(f"saludo_{lang}", lambda: expect(hello.locator("h2")).to_have_text(re.compile(GREETS[lang]), timeout=20000))
+                ok(f"fecha_saludo_{lang}", lambda: expect(hello.locator("h5")).to_contain_text(re.compile(DAYS[lang])))
+            for where in ("ventana", "barra"):
+                if where == "ventana":
+                    fr.keyboard.press("Control+k"); box = fr.get_by_role("dialog"); box.locator("[cmdk-input]").fill(term)
+                else:
+                    top = fr.locator("[data-mawesi=topbar], [data-mawesi=design-band]"); box = top.locator("[cmdk-root]")
+                    top.locator("input:visible").first.click(); fr.keyboard.type(term)
+                name = f"{where}_{design}_{lang}"
+                found = box.locator("[cmdk-item]").filter(has_text="Revisar el sistema")
+                ok(f"busqueda_{name}", lambda: [expect(found.nth(5)).to_be_attached(timeout=20000), expect(box.get_by_text(head)).to_be_attached(), expect(box.locator("[cmdk-group-heading]").last).to_have_text(group)])
+                ok(f"opcion_primero_{name}", lambda: [expect(box.locator("[cmdk-item]").first).to_have_text(command), expect(box.locator("[cmdk-item]").first).to_be_in_viewport()])
+                fr.screenshot(path=f"{OUT}/idioma-busqueda-{name}.png")
+                fr.keyboard.press("Escape"); fr.keyboard.press("Escape")
+        cx.close()
+    for issue_id in extra:
+        call("DELETE", f"/api/workspaces/{WS}/projects/{pid}/issues/{issue_id}/")
 
     # 2c) Pantallas de invitación, también con el navegador en otro idioma que el perfil: textos en el idioma del perfil y fondo
     # propio (sin él, el texto queda sobre el degradado del marco). Las invitaciones son respuestas simuladas: no se invita a nadie

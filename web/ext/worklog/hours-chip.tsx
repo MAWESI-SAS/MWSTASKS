@@ -11,7 +11,8 @@ import { Clock } from "../ui/icons";
 import { useCardEstimate } from "../estimates/use-estimate";
 import { useT } from "../i18n";
 import { Tooltip } from "../plane";
-import { formatHours, formatMinutes } from "./format";
+import { formatMinutes } from "./format";
+import { formatHours } from "./format-hours";
 import { useIssueTotal } from "./totals";
 
 type Props = { projectId: string | null; issueId: string; stateId?: string | null };

@@ -35,6 +35,7 @@ const LOGO_FILE = path.join(EXT, "projects/logo.tsx");
 const ALIASES: Record<string, string> = {
   [LOGO_ALIAS]: LOGO_FILE,
   "@mawesi/plane-texts": path.join(EXT, "plane-texts.ts"), // traductor de textos fijos
+  "@mawesi/plane-activity": path.join(EXT, "plane-activity.ts"), // frases del historial y de los avisos
   "@mawesi/detail": path.join(EXT, "detail/plane-hooks.ts"), // detalle de la tarea
   "@mawesi/comment-text": path.join(EXT, "detail/lazy-text.tsx"), // comentarios que se cargan al acercarse
   "@mawesi/design": path.join(EXT, "design/plane-hooks.tsx"), // banda de la tarea del diseño nuevo

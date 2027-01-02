@@ -17,6 +17,14 @@ const WORD = /(?<![\w.@/-])Plane(?![\w-])/g;
 
 const IMPORT_TPLANE: Rule = ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'];
 
+/** Reglas para textos fijos en inglés: los pasa por tPlane(). `attrs` van en un atributo (label="Display"); `texts`, sueltos en el JSX. */
+const SPANISH = ({ attrs = [], texts = [] }: { attrs?: string[]; texts?: string[] }): Rule[] => [
+  [/(\*\/\s*)(?=import )/, '$1import { tPlane } from "@mawesi/plane-texts";\n'],
+  ...attrs.map((x): Rule => [new RegExp(`=${JSON.stringify(x)}`), `={tPlane(${JSON.stringify(x)})}`]),
+  ...texts.map((x): Rule => [new RegExp(`>\\s*${x.replace(/[.?]/g, "\\$&")}\\s*<`), `>{tPlane(${JSON.stringify(x)})}<`]),
+];
+const IN_PROJECT = "apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]";
+
 export const TEXT_PATCHES: TextPatch[] = [
   {
     file: "apps/web/app/root.tsx",
@@ -172,6 +180,124 @@ export const TEXT_PATCHES: TextPatch[] = [
   },
   // Los temas en Ctrl + K: Plane traduce el texto en inglés ("Dark") y no la clave, que sí tiene traducción.
   { file: "apps/web/components/power-k/ui/pages/preferences/themes-menu.tsx", rules: [["t(theme.i18n_label)", "t(theme.key)"]] },
+  // La búsqueda de Ctrl + K: los títulos de los grupos pasan a ser claves que Plane ya traduce.
+  {
+    file: "apps/web/components/power-k/ui/modal/search-results-map.tsx",
+    rules: [
+      ['title: "Cycles"', 'title: "cycles"'],
+      ['title: "Work items"', 'title: "work_items"'],
+      ['title: "Views"', 'title: "views"'],
+      ['title: "Modules"', 'title: "modules"'],
+      ['title: "Pages"', 'title: "pages"'],
+      ['title: "Projects"', 'title: "projects"'],
+      ['title: "Workspaces"', 'title: "workspaces"'],
+    ],
+  },
+  {
+    file: "apps/web/components/power-k/ui/modal/search-results.tsx",
+    rules: [
+      ['import { useParams } from "next/navigation";', 'import { useParams } from "next/navigation";\nimport { useTranslation } from "@plane/i18n";'],
+      ["const router = useAppRouter();", "const router = useAppRouter();\n  const { t } = useTranslation();"],
+      ["heading={currentSection.title}", "heading={t(currentSection.title)}"],
+    ],
+  },
+  {
+    file: "apps/web/components/power-k/ui/modal/search-menu.tsx",
+    rules: [
+      ['import { useParams } from "next/navigation";', 'import { useParams } from "next/navigation";\nimport { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ["const { togglePowerKModal } = usePowerK();", "const { togglePowerKModal } = usePowerK();\n  useTranslation();"],
+      ['Search results for{" "}', '{tPlane("Search results for")}{" "}'],
+      ['in {isWorkspaceLevel ? "workspace" : "project"}:', '{tPlane(isWorkspaceLevel ? "in workspace:" : "in project:")}'],
+    ],
+  },
+  // Y las opciones van antes que los resultados: "tema" trae cada tarea que dice "sistema", y "Cambiar tema" quedaba abajo de
+  // todas. cmdk no reordena los grupos, así que alcanza con dibujarlos en otro orden. Lo usan la ventana y la barra de arriba.
+  {
+    file: "apps/web/components/power-k/ui/modal/commands-list.tsx",
+    rules: [[/(<PowerKModalSearchMenu\b[^<]*\/>)(\s*)(<PowerKContextBasedPagesList\b[^<]*\/>\s*<PowerKModalPagesList\b[^<]*\/>)/, "$3$2$1"]],
+  },
+  // Historial de la tarea, actividad del perfil y avisos: cada frase pasa por plane-activity.ts en el lugar donde se dibuja.
+  {
+    file: "apps/web/components/issues/issue-detail/issue-activity/activity/actions/helpers/activity-block.tsx",
+    rules: [
+      ['import { useIssueDetail } from "@/hooks/store/use-issue-detail";', 'import { useIssueDetail } from "@/hooks/store/use-issue-detail";\nimport { sayActivity } from "@mawesi/plane-activity";'],
+      ["\n      {children}\n", "\n      {sayActivity(children)}\n"],
+    ],
+  },
+  {
+    file: "apps/web/components/issues/issue-detail/issue-activity/activity/actions/priority.tsx",
+    rules: [
+      ['import { useIssueDetail } from "@/hooks/store/use-issue-detail";', 'import { useIssueDetail } from "@/hooks/store/use-issue-detail";\nimport { sayPriority } from "@mawesi/plane-activity";'],
+      ["{activity.new_value}</span>", "{sayPriority(activity.new_value)}</span>"],
+    ],
+  },
+  { file: "apps/web/components/issues/issue-detail/issue-activity/activity/actions/archived-at.tsx", rules: [['? "Plane"', `? "${PRODUCT_NAME}"`]] },
+  {
+    file: "apps/web/components/core/activity.tsx",
+    rules: [
+      ['import { useParams } from "next/navigation";', 'import { useParams } from "next/navigation";\nimport { sayActivity, sayPriority } from "@mawesi/plane-activity";'],
+      ['{" a work item"}', '{sayActivity(" a work item")}'],
+      ['capitalizeFirstLetter(activity.new_value) : "None"', 'sayPriority(capitalizeFirstLetter(activity.new_value)) : sayPriority("None")'],
+      [/\{(activityDetails\[activityField as keyof typeof activityDetails\]\?\.message\([\s\S]*?\n      \))\}/, "{sayActivity($1)}"],
+    ],
+  },
+  {
+    file: "apps/web/components/profile/overview/activity.tsx",
+    rules: [
+      ['import { observer } from "mobx-react";', 'import { observer } from "mobx-react";\nimport { sayActivity } from "@mawesi/plane-activity";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['? "You" :', '? tPlane("You") :'],
+      ["created <IssueLink activity={activity} />", '{sayActivity("created ")}<IssueLink activity={activity} />'],
+    ],
+  },
+  {
+    file: "apps/web/components/profile/activity/activity-list.tsx",
+    rules: [
+      ['import { observer } from "mobx-react";', 'import { observer } from "mobx-react";\nimport { sayActivity } from "@mawesi/plane-activity";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ['? "You"', '? tPlane("You")'],
+      ["Commented {calculateTimeAgo", '{tPlane("Commented")} {calculateTimeAgo'],
+      ["created <IssueLink activity={activityItem} />", '{sayActivity("created ")}<IssueLink activity={activityItem} />'],
+    ],
+  },
+  {
+    file: "apps/web/components/workspace-notifications/sidebar/notification-card/content.tsx",
+    rules: [
+      ['import type { ReactNode } from "react";', 'import type { ReactNode } from "react";\nimport { noticeAction, noticeLink, noticeValue } from "@mawesi/plane-activity";'],
+      ["{renderAction()}", "{noticeAction(notificationField, verb, renderAction())}"],
+      ['<span className="text-tertiary">to </span>', '<span className="text-tertiary">{noticeLink(notificationField)}</span>'],
+      ["{renderValue()}", "{noticeValue(notificationField, renderValue())}"],
+    ],
+  },
+  // Otros textos sueltos en inglés: la zona de borrar del tablero, "Agregar página", el código del proyecto y las analíticas.
+  { file: "apps/web/components/issues/issue-layouts/kanban/kanban-delete-drop-zone.tsx", rules: SPANISH({ texts: ["Drop here to delete the work item."] }) },
+  { file: `${IN_PROJECT}/pages/(list)/header.tsx`, rules: [...SPANISH({}), ['isCreatingPage ? "Adding" : "Add page"', 'tPlane(isCreatingPage ? "Adding" : "Add page")']] },
+  { file: "apps/web/components/project/form.tsx", rules: [['label="Project ID"', 'label={t("common.project_id")}']] },
+  {
+    file: "apps/web/components/analytics/select/project.tsx",
+    rules: [
+      ['import { observer } from "mobx-react";', 'import { observer } from "mobx-react";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ["`3+ projects`", 'tPlane("3+ projects")'],
+      [': "All projects"', ': tPlane("All projects")'],
+    ],
+  },
+  { file: `${IN_PROJECT}/modules/(detail)/mobile-header.tsx`, rules: SPANISH({ attrs: ["Display"], texts: ["Layout", "Display", "Analytics"] }) },
+  { file: `${IN_PROJECT}/cycles/(detail)/header.tsx`, rules: SPANISH({ attrs: ["Analytics", "Toggle sidebar"] }) },
+  { file: `${IN_PROJECT}/cycles/(list)/mobile-header.tsx`, rules: [...SPANISH({ texts: ["Layout"] }), ["label={layout.title}", "label={tPlane(layout.title)}"]] },
+  { file: `${IN_PROJECT}/views/(detail)/[viewId]/header.tsx`, rules: SPANISH({ attrs: ["Add work item"] }) },
+  { file: "apps/web/components/issues/issue-layouts/list/headers/group-by-card.tsx", rules: SPANISH({ attrs: ["Create work item", "Add an existing work item"] }) },
+  { file: "apps/web/components/issues/issue-layouts/kanban/headers/group-by-card.tsx", rules: SPANISH({ attrs: ["Create work item", "Add an existing work item"] }) },
+  {
+    file: "apps/web/components/issues/confirm-issue-discard.tsx",
+    rules: [...SPANISH({ attrs: ["Discard", "Cancel"], texts: ["Save this draft?", "You can save this work item to Drafts so you can come back to it later."] }), ['isLoading ? "Saving" : "Save to Drafts"', 'tPlane(isLoading ? "Saving" : "Save to Drafts")']],
+  },
+  // Los nombres del gráfico vienen del servidor en inglés ("Work Items", "Cycles").
+  {
+    file: "apps/web/components/analytics/overview/project-insights.tsx",
+    rules: [
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'],
+      ["data={projectInsightsData}", "data={projectInsightsData.map((item) => ({ ...item, name: tPlane(item.name) }))}"],
+      ["<div>{item.name}</div>", "<div>{tPlane(item.name)}</div>"],
+    ],
+  },
   // "MMM dd, yyyy" fija el orden inglés. "PP" es la fecha corta de cada idioma: "Dec 29, 2026" y "29 dic 2026".
   { file: "packages/utils/dist/index.js", rules: [[/"MMM dd, yyyy"/g, '"PP"']] },
   // Textos que Plane escribió en inglés sin pasar por sus traducciones.
@@ -202,8 +328,19 @@ export const TEXT_PATCHES: TextPatch[] = [
       ],
     ],
   },
-  // El saludo de Plane en Inicio: el diseño nuevo tiene el suyo y esconde este (design.css).
-  { file: "apps/web/components/home/user-greetings.tsx", rules: [['<div className="my-6 flex flex-col items-center">', '<div className="my-6 flex flex-col items-center" data-mawesi="home-greeting">']] },
+  // El saludo de Plane en Inicio: el diseño nuevo tiene el suyo y esconde este (design.css). Acá, la fecha en el idioma de la
+  // persona (era "Saturday, Jan 2") y el saludo entero: Plane arma "Buenos" + "tardes". `hour` sigue en inglés: se lee como número.
+  {
+    file: "apps/web/components/home/user-greetings.tsx",
+    rules: [
+      ['<div className="my-6 flex flex-col items-center">', '<div className="my-6 flex flex-col items-center" data-mawesi="home-greeting">'],
+      ['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { capital, greetPlane, pageLocale } from "@mawesi/plane-texts";'],
+      ['const date = new Intl.DateTimeFormat("en-US", {', "const date = new Intl.DateTimeFormat(pageLocale(), {"],
+      ['const weekDay = new Intl.DateTimeFormat("en-US", {', "const weekDay = new Intl.DateTimeFormat(pageLocale(), {"],
+      ['{t("good")} {t(greeting)}', "{greetPlane(t, greeting)}"],
+      ["{weekDay}, {date}", "{capital(weekDay)}, {date}"],
+    ],
+  },
   // La descripción entera: Plane la corta a 140 px. Los ciclos piden su propio alto y siguen igual.
   { file: "apps/web/components/issues/issue-detail/description-overflow.tsx", rules: [["maxHeight = 140", "maxHeight = Infinity"]] },
   // Comentarios primero, con cuántos hay. Quien ya eligió otra pestaña la conserva (Plane la guarda en el navegador).
@@ -291,8 +428,11 @@ export const TEXT_PATCHES: TextPatch[] = [
     rules: [['useLocalStorage("module_sidebar_collapsed", "false")', 'useLocalStorage("module_sidebar_collapsed", "true")']],
   },
   {
-    file: "apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header.tsx",
-    rules: [['useLocalStorage("module_sidebar_collapsed", "false")', 'useLocalStorage("module_sidebar_collapsed", "true")']],
+    file: `${IN_PROJECT}/modules/(detail)/header.tsx`,
+    rules: [
+      ['useLocalStorage("module_sidebar_collapsed", "false")', 'useLocalStorage("module_sidebar_collapsed", "true")'],
+      ...SPANISH({ attrs: ["Display", "Analytics", "Add work item", "Toggle sidebar"] }),
+    ],
   },
 ];
 

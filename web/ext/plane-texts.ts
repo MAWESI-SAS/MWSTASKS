@@ -6,7 +6,9 @@
  * nombres más cortos del detalle de la tarea. text-patches.ts envuelve cada uno con tPlane(). Si Plane cambia un texto y no está acá, se ve en inglés: no se rompe.
  */
 import { PRODUCT_NAME } from "./brand/brand";
-import { isSpanish } from "./i18n";
+import { isSpanish, tNow } from "./i18n";
+
+export { capital, pageLocale } from "./lib/page-locale";
 
 const INVITATION_HELP = `Your workspace is where you'll create projects, collaborate on your work items, and organize different streams of work in your ${PRODUCT_NAME} account.`;
 
@@ -55,6 +57,48 @@ const ES: Record<string, string> = {
   Saved: "Guardado",
   Subscribe: "Seguir",
   Unsubscribe: "Dejar de seguir",
+  // Búsqueda de Ctrl + K
+  "Search results for": "Resultados de",
+  "in workspace:": "en el espacio de trabajo:",
+  "in project:": "en el proyecto:",
+  // Secciones: migas de pan y gráfico de analíticas
+  "Work Items": "Elementos de trabajo",
+  Cycles: "Ciclos",
+  Modules: "Módulos",
+  Intake: "Entrada",
+  Members: "Miembros",
+  Pages: "Páginas",
+  Views: "Vistas",
+  Archives: "Archivados",
+  // Actividad del perfil
+  You: "Tú",
+  Commented: "Comentó",
+  // Encabezados de una lista, un ciclo y una vista, y el "+" de cada columna
+  Display: "Mostrar",
+  Analytics: "Análisis",
+  "Add work item": "Agregar elemento de trabajo",
+  "Toggle sidebar": "Mostrar u ocultar el panel",
+  Layout: "Vista",
+  "List layout": "Lista",
+  "Gallery layout": "Galería",
+  "Create work item": "Crear elemento de trabajo",
+  "Add an existing work item": "Agregar un elemento que ya existe",
+  // Al cerrar una tarea nueva sin guardar
+  "Save this draft?": "¿Guardar este borrador?",
+  "You can save this work item to Drafts so you can come back to it later.": "Puedes guardar esta tarea en Borradores y seguir después.",
+  Discard: "Descartar",
+  Cancel: "Cancelar",
+  Saving: "Guardando",
+  "Save to Drafts": "Guardar en Borradores",
+  // Otros
+  "Drop here to delete the work item.": "Suelta la tarea aquí para eliminarla.",
+  "Add page": "Agregar página",
+  Adding: "Agregando",
+  "All projects": "Todos los proyectos",
+  "3+ projects": "Más de 3 proyectos",
 };
 
 export const tPlane = <T,>(text: T): T => (typeof text === "string" && isSpanish() ? ((ES[text] ?? text) as T) : text);
+
+/** El saludo del Inicio. En español, el nuestro; en los demás idiomas, las dos palabras de Plane. */
+export const greetPlane = (t: (key: string) => string, part: "morning" | "afternoon" | "evening"): string => (isSpanish() ? tNow(`home.${part}`) : `${t("good")} ${t(part)}`);
