@@ -105,8 +105,12 @@ with sync_playwright() as p:
     pg.route(re.compile(r"/users/notifications/\?"), lambda r: r.fulfill(json=inbox))
     modules = f"/api/workspaces/{WS}/projects/{pid}/modules/"
     listed = (call("GET", modules)["data"] or [None])[0] or call("POST", modules, {"name": "Idioma / Lista"})["data"]
-    HEADERS = {"es": [("cycles/", ["Ciclos"]), ("pages/", ["Páginas", "Agregar página"]), (f"modules/{listed['id']}/", ["Mostrar", "Análisis", "Agregar elemento de trabajo"])],
-               "en": [("cycles/", ["Cycles"]), ("pages/", ["Pages", "Add page"]), (f"modules/{listed['id']}/", ["Display", "Analytics", "Add work item"])]}
+    pages = f"/api/workspaces/{WS}/projects/{pid}/pages/"
+    if not call("GET", pages)["data"]:  # sin ninguna página, Plane no dibuja las pestañas
+        assert call("POST", pages, {"name": "Idioma", "access": 0, "description_html": "<p></p>"})["status"] == 201
+    HEADERS = {"es": [("cycles/", ["Ciclos"]), ("issues/", ["Todos los elementos de trabajo"]), ("pages/", ["Páginas", "Agregar página", "Público", "Privado", "Archivado", "Fecha de modificación"]), (f"modules/{listed['id']}/", ["Mostrar", "Análisis", "Agregar elemento de trabajo"])],
+               "en": [("cycles/", ["Cycles"]), ("issues/", ["All work items"]), ("pages/", ["Pages", "Add page", "Public", "Private", "Archived", "Date modified"]), (f"modules/{listed['id']}/", ["Display", "Analytics", "Add work item"])]}
+    call("PATCH", f"/api/workspaces/{WS}/projects/{pid}/user-properties/", {"display_filters": {"layout": "list", "group_by": None, "order_by": "sort_order"}})
     for lang, said in (("es", 4), ("en", 5)):
         call("PATCH", "/api/users/me/profile/", {"language": lang})
         pg.goto(f"{BASE}/{WS}/notifications/", wait_until="domcontentloaded")
@@ -121,6 +125,10 @@ with sync_playwright() as p:
         pg.goto(f"{BASE}/{WS}/analytics/overview/", wait_until="domcontentloaded")
         ok(f"analisis_{lang}", lambda: [expect(pg.get_by_text(n, exact=True).filter(visible=True).first).to_be_visible(timeout=20000) for n in (("Ciclos", "Páginas", "Vistas") if lang == "es" else ("Cycles", "Pages", "Views"))])
         pg.screenshot(path=f"{OUT}/idioma-analisis-{lang}.png")
+        pg.goto(f"{BASE}/{WS}/no-existe/de-verdad/", wait_until="domcontentloaded")
+        ok(f"no_encontrada_{lang}", lambda: [expect(pg.get_by_text(n, exact=True)).to_be_visible(timeout=20000) for n in (("No encontramos esta página", "Ir al inicio") if lang == "es" else ("Oops! Something went wrong.", "Go to Home"))])
+        pg.screenshot(path=f"{OUT}/idioma-no-encontrada-{lang}.png")
+    call("PATCH", f"/api/workspaces/{WS}/projects/{pid}/user-properties/", {"display_filters": {"layout": "list", "group_by": "state", "order_by": "sort_order"}})
 
     # 2b) Primera entrada desde un navegador sin idioma guardado: los nombres del menú, el "Más" y los temas de Ctrl + K van
     # en el idioma del perfil, aunque el navegador hable otro
