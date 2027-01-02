@@ -15,6 +15,7 @@ import { codeService } from "../../code/service";
 import type { TCodeProvider, TCodeRepo } from "../../code/service";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
+import { pageLocale } from "../../lib/page-locale";
 import {
   BreadcrumbLink, Breadcrumbs, Button, EUserWorkspaceRoles, Input, PageHead, SettingsContentWrapper, SettingsPageHeader,
   TOAST_TYPE, setToast, useUserPermissions,
@@ -158,7 +159,7 @@ const CodeSettingsPage = observer(function CodeSettingsPage() {
                     </a>
                     <div className="text-11 text-tertiary">
                       {PROVIDER_LABEL[r.provider]} · {r.links_found} {t("code.links")} ·{" "}
-                      {r.last_synced_at ? `${t("code.last_sync")} ${new Date(r.last_synced_at).toLocaleString()}` : t("code.never")}
+                      {r.last_synced_at ? `${t("code.last_sync")} ${new Date(r.last_synced_at).toLocaleString(pageLocale())}` : t("code.never")}
                     </div>
                     {r.last_error && (
                       <div className="text-11 text-danger-primary" data-mawesi="code-repo-error">

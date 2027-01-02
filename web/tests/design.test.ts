@@ -19,31 +19,44 @@ const box = (start: Record<string, string> = {}) => {
   };
 };
 
-test("sin pedir nada, el diseño de siempre y el navegador sin tocar", () => {
-  for (const start of [{}, { [SIDEBAR]: "false" }, { [KEY]: "cualquiera" }]) {
+test("sin elegir nada, el diseño nuevo, y no queda guardado como elección", () => {
+  for (const start of [{}, { [SIDEBAR]: "false" }, { [KEY]: "cualquiera" }] as Record<string, string>[]) {
     const b = box(start);
-    assert.equal(settle(null, b), "classic");
-    assert.equal(b.getItem(SIDEBAR), (start as Record<string, string>)[SIDEBAR] ?? null);
+    assert.equal(settle(null, b), "new");
+    assert.equal(b.getItem(KEY), start[KEY] ?? null);
+    assert.equal(b.getItem(SIDEBAR), "true");
   }
-  assert.equal(settle("otra-cosa", box()), "classic");
+  assert.equal(settle("otra-cosa", box()), "new");
 });
 
-test("se pide una vez y queda guardado", () => {
+test("lo que la persona elige queda guardado", () => {
   const b = box();
+  assert.equal(settle("anterior", b), "classic");
+  assert.equal(settle(null, b), "classic");
   assert.equal(settle("nuevo", b), "new");
   assert.equal(settle(null, b), "new");
 });
 
-test("al volver, el navegador queda igual que antes del diseño nuevo", () => {
+test("si el nuevo falla en una pestaña, usa el de siempre ahí y no cambia la elección", () => {
+  for (const start of [{}, { [KEY]: "new" }] as Record<string, string>[]) {
+    const b = box(start);
+    assert.equal(settle(null, b, true), "classic");
+    assert.deepEqual(b.all(), start);
+    assert.equal(settle(null, b), "new");
+    assert.equal(settle("nuevo", b, true), "new");
+  }
+});
+
+test("al volver, el menú lateral queda igual que antes del diseño nuevo", () => {
   for (const start of [{}, { [SIDEBAR]: "false" }, { [SIDEBAR]: "true" }] as Record<string, string>[]) {
     const b = box(start);
-    settle("nuevo", b);
+    settle(null, b);
     assert.equal(b.getItem(SIDEBAR), "true");
     b.setItem(SIDEBAR, "false"); // la persona abre el menú en el diseño nuevo
     settle(null, b);
     assert.equal(b.getItem(SIDEBAR), "false"); // y ahí se respeta
     assert.equal(settle("anterior", b), "classic");
-    assert.deepEqual(b.all(), start);
+    assert.deepEqual(b.all(), { ...start, [KEY]: "classic" });
   }
   assert.equal(box().getItem(SIDEBAR_BEFORE), null);
 });

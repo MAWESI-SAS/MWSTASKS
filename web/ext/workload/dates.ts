@@ -29,7 +29,7 @@ export function shift(anchor: string, range: TRange, dir: -1 | 1): string {
   return iso(addDays(a, dir * (range === "semana" ? 7 : 14)));
 }
 
-export const dayLabel = (date: string, locale: string): { weekday: string; day: string; month: string } => {
+export const dayLabel = (date: string, locale: string | undefined): { weekday: string; day: string; month: string } => {
   const d = parse(date);
   return {
     weekday: d.toLocaleDateString(locale, { weekday: "short" }).replace(".", ""),

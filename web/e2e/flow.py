@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(3000)
 
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(1500)
-    pg.locator(f"a[href*='/projects/{pid}/mawesi-flujo']:visible").first.click()
+    pg.locator("[data-mawesi=design-tabs] a[href*='/mawesi-flujo']").click()
     page = pg.locator("[data-mawesi=flow]")
     expect(page.locator("[data-mawesi=flow-cfd]")).to_be_visible(timeout=15000)
     expect(page.locator("[data-mawesi=flow-cfd] .recharts-area")).to_have_count(

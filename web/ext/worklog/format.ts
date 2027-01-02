@@ -39,9 +39,6 @@ export const localDate = (d: Date): string => new Date(d.getTime() - d.getTimezo
 
 export const todayISO = (): string => localDate(new Date());
 
-/** 90 → "1,5" (horas con 1 decimal, en el formato del navegador). Para tableros donde "h min" ocupa mucho. */
-export const formatHours = (total: number): string => (total / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
-
 /** "2026-01".."2026-03" → ["2026-01", "2026-02", "2026-03"]. Vacío si el rango está al revés. */
 export const monthRange = (from: string, to: string): string[] => {
   const out: string[] = [];

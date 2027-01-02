@@ -16,6 +16,7 @@ import { FLOW_WINDOWS, flowService } from "../../flow/service";
 import type { TFlowStats } from "../../flow/service";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
+import { pageLocale } from "../../lib/page-locale";
 import { PageHead, useModule, useProjectState } from "../../plane";
 
 const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2 text-13 text-primary";
@@ -23,7 +24,7 @@ const AXIS = { fontSize: 11, fill: "var(--text-color-tertiary, #8b8d98)" };
 
 function StatCard({ label, stats, help, testId }: { label: string; stats: TFlowStats; help: string; testId: string }) {
   const t = useT();
-  const v = (n: number | null) => (n === null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
+  const v = (n: number | null) => (n === null ? "—" : n.toLocaleString(pageLocale(), { maximumFractionDigits: 1 }));
   return (
     <div className="space-y-1 rounded-lg border border-subtle p-3" data-mawesi={testId}>
       <div className="text-11 text-tertiary">{label}</div>
@@ -181,7 +182,7 @@ const FlowPage = observer(function FlowPage() {
                         </Link>
                         <span className="flex-shrink-0 text-11 text-secondary">{getStateById(a.state_id)?.name}</span>
                         <span className="w-16 flex-shrink-0 text-right font-medium">
-                          {a.age_days.toLocaleString(undefined, { maximumFractionDigits: 1 })} {t("flow.days")}
+                          {a.age_days.toLocaleString(pageLocale(), { maximumFractionDigits: 1 })} {t("flow.days")}
                         </span>
                       </li>
                     ))}

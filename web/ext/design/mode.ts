@@ -2,40 +2,44 @@
  * Copyright (c) 2026-present MAWESI S.A.S.
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Los dos diseños viven en la misma versión y cada persona usa uno. El de siempre ("classic") es el de por defecto.
- * Se cambia con la dirección (?diseno=nuevo o ?diseno=anterior) o con el botón "Diseño anterior", y queda guardado en
- * ese navegador. Se lee UNA vez al arrancar, antes de dibujar: cambiar de diseño siempre recarga la página, así no
- * queda nada del otro. Con "classic" no se dibuja nada de ext/design ni se carga su código.
+ * Los dos diseños viven en la misma versión y cada persona usa uno. El nuevo ("new") es el de por defecto.
+ * Se cambia con los botones "Diseño anterior" y "Diseño nuevo" o con la dirección (?diseno=anterior o ?diseno=nuevo), y
+ * queda guardado en ese navegador. Solo se guarda lo que la persona elige: sin elección, manda DEFAULT. Se lee UNA vez al
+ * arrancar, antes de dibujar: cambiar de diseño siempre recarga la página, así no queda nada del otro. Con "classic" no se
+ * dibuja nada de ext/design ni se carga su código.
  */
 export type Design = "classic" | "new";
 type Box = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export const PARAM = "diseno";
 export const KEY = "mawesi_design";
+export const DEFAULT: Design = "new";
 /** Donde Plane recuerda si el menú lateral está cerrado. */
 export const SIDEBAR = "app_sidebar_collapsed";
 /** Cómo estaba ese menú antes del diseño nuevo, para devolverlo igual. */
 export const SIDEBAR_BEFORE = "mawesi_design_sidebar_before";
 const ASKED: Record<string, Design> = { nuevo: "new", anterior: "classic" };
 
-/** Qué diseño toca, y deja el navegador listo para ese diseño. `asked`: el valor de ?diseno= (o null). */
-export const settle = (asked: string | null, box: Box): Design => {
-  const design = (asked && ASKED[asked]) || (box.getItem(KEY) === "new" ? "new" : "classic");
+const chosen = (asked: string | null): Design | undefined => (asked ? ASKED[asked] : undefined);
+
+/** Qué diseño toca, y deja el navegador listo para ese diseño. `asked`: el valor de ?diseno= (o null). `failed`: el nuevo
+ * falló en esta pestaña; usa el de siempre sin cambiar lo que la persona eligió. */
+export const settle = (asked: string | null, box: Box, failed = false): Design => {
+  const choice = chosen(asked);
+  if (choice) box.setItem(KEY, choice);
+  const saved = box.getItem(KEY);
+  const design = failed && !choice ? "classic" : saved === "new" || saved === "classic" ? saved : DEFAULT;
   const before = box.getItem(SIDEBAR_BEFORE);
   if (design === "new") {
-    box.setItem(KEY, "new");
     // El nuevo arranca con el menú lateral cerrado. Después, cada persona lo deja como quiera.
     if (before === null) {
       box.setItem(SIDEBAR_BEFORE, box.getItem(SIDEBAR) ?? "");
       box.setItem(SIDEBAR, "true");
     }
-  } else {
-    box.removeItem(KEY);
-    if (before !== null) {
-      if (before) box.setItem(SIDEBAR, before);
-      else box.removeItem(SIDEBAR);
-      box.removeItem(SIDEBAR_BEFORE);
-    }
+  } else if (before !== null) {
+    if (before) box.setItem(SIDEBAR, before);
+    else box.removeItem(SIDEBAR);
+    box.removeItem(SIDEBAR_BEFORE);
   }
   return design;
 };
@@ -54,13 +58,24 @@ const paint = () => {
   mark();
 };
 
+/** En sessionStorage: el diseño nuevo falló en esta pestaña. "1": falta avisarlo; "0": ya se avisó. */
+const FAILED = "mawesi_design_failed";
+const failedHere = (): boolean => {
+  try {
+    return window.sessionStorage.getItem(FAILED) !== null;
+  } catch {
+    return false;
+  }
+};
+
 const read = (): Design => {
   if (typeof window === "undefined") return "classic";
   const url = new URL(window.location.href);
   const asked = url.searchParams.get(PARAM);
-  let design: Design = (asked && ASKED[asked]) || "classic";
+  let design: Design = chosen(asked) ?? DEFAULT;
   try {
-    design = settle(asked, window.localStorage);
+    if (chosen(asked)) window.sessionStorage.removeItem(FAILED); // la persona eligió: se olvida la falla
+    design = settle(asked, window.localStorage, failedHere());
   } catch {
     // Sin almacenamiento (modo privado): el pedido de la dirección vale para esta carga.
   }
@@ -78,29 +93,29 @@ export const isNew = DESIGN === "new";
 /** El tema contrario, con el mismo contraste: light ↔ dark, light-contrast ↔ dark-contrast. */
 export const opposite = (theme: string) => (theme.startsWith("dark") ? theme.replace("dark", "light") : theme.replace("light", "dark"));
 
-const FAILED = "mawesi_design_failed";
-
 const go = (value: "nuevo" | "anterior") => {
   const url = new URL(window.location.href);
   url.searchParams.set(PARAM, value);
   window.location.replace(url);
 };
 export const goNew = () => go("nuevo");
-/** `failed`: vuelve sola porque algo falló. La página de siempre lo avisa al abrir (ver takeFailure). */
+/** `failed`: vuelve sola porque algo falló. Vale para esta pestaña y la página de siempre lo avisa al abrir (ver
+ * takeFailure): una falla de un momento, como una liberación a mitad de la carga, no deja a nadie en el diseño anterior. */
 export const goBack = (failed = false) => {
+  if (!failed) return go("anterior");
   try {
-    if (failed) window.sessionStorage.setItem(FAILED, "1");
+    window.sessionStorage.setItem(FAILED, "1");
   } catch {
-    // sin almacenamiento: vuelve igual, sin aviso
+    return go("anterior"); // sin almacenamiento: vuelve igual, sin aviso
   }
-  go("anterior");
+  window.location.reload();
 };
-/** ¿Se volvió por una falla? Se puede preguntar una sola vez. */
+/** ¿Se volvió por una falla y todavía no se avisó? Se puede preguntar una sola vez. */
 export const takeFailure = (): boolean => {
   try {
-    const failed = window.sessionStorage.getItem(FAILED) !== null;
-    if (failed) window.sessionStorage.removeItem(FAILED);
-    return failed;
+    const pending = window.sessionStorage.getItem(FAILED) === "1";
+    if (pending) window.sessionStorage.setItem(FAILED, "0");
+    return pending;
   } catch {
     return false;
   }

@@ -15,8 +15,10 @@ import { CalendarClock, ChevronLeft, ChevronRight, X } from "../../ui/icons";
 import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
 import { parseDecimal } from "../../lib/number";
+import { pageLocale } from "../../lib/page-locale";
 import { ButtonAvatars, EUserWorkspaceRoles, Input, PageHead, TOAST_TYPE, setToast, useProject, useUserPermissions } from "../../plane";
-import { formatHours, todayISO } from "../../worklog/format";
+import { todayISO } from "../../worklog/format";
+import { formatHours } from "../../worklog/format-hours";
 import { dayLabel, rangeOf, shift, type TRange } from "../../workload/dates";
 import { workloadService } from "../../workload/service";
 import type { TWorkloadRow, TWorkloadTask } from "../../workload/service";
@@ -75,7 +77,7 @@ const WorkloadPage = observer(function WorkloadPage() {
   const { data, error, isLoading, mutate } = useSWR(key, () => workloadService.report(workspaceSlug, { from, to, ...(project ? { project } : {}) }), {
     revalidateOnFocus: false,
   });
-  const locale = typeof navigator !== "undefined" ? navigator.language : "es";
+  const locale = pageLocale();
   const rowKey = (r: TWorkloadRow) => r.member_id ?? "";
   const selected = useMemo(() => data?.rows.find((r) => rowKey(r) === cell?.member), [data, cell]);
   // "Sin asignar" va en la grilla solo si tiene algo en el rango; lo suyo sin fechas sigue en "Sin programar".

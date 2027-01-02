@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { Link, useParams } from "react-router";
 import useSWR from "swr";
 import { useT } from "../i18n";
+import { capital } from "../lib/page-locale";
 import { useTranslation, useUser } from "../plane";
 import { HomeMap } from "./home-map";
 import { homeService } from "./home-service";
@@ -41,7 +42,7 @@ const Home = observer(function Home() {
               {t(greeting(now.getHours()))}, {user.first_name || user.display_name}
             </h1>
             <p>
-              {date.charAt(0).toUpperCase() + date.slice(1)}.{" "}
+              {capital(date)}.{" "}
               {home && (home.moved ? t("home.moved").replace("{d}", String(home.days.length)).replace("{n}", String(home.moved)).replace("{m}", String(home.finished)) : t("home.still").replace("{d}", String(home.days.length)))}
             </p>
           </div>

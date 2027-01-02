@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import type { TKey } from "../i18n";
+import { pageLocale } from "../lib/page-locale";
 import { formatMinutes } from "../worklog/format";
 import type { TSla, TSlaStatus } from "./service";
 
@@ -35,4 +36,4 @@ export const slaText = (sla: TSla, t: (k: TKey) => string): string => {
 };
 
 export const dueText = (iso: string): string =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(pageLocale(), { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });

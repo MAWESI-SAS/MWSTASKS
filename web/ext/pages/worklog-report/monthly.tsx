@@ -13,7 +13,8 @@ import { useT } from "../../i18n";
 import { useUrlFilters } from "../../lib/use-url-filters";
 import { Button, Input, useProject } from "../../plane";
 import { downloadCSV, summaryToCSV } from "../../worklog/csv";
-import { formatHours, formatMinutes, monthEnd, monthOf, monthRange } from "../../worklog/format";
+import { formatMinutes, monthEnd, monthOf, monthRange } from "../../worklog/format";
+import { formatHours } from "../../worklog/format-hours";
 import { LoadError } from "../../ui/load-error";
 import { type TSummaryBy, type TSummaryGroup, worklogReportService } from "../../worklog/service";
 

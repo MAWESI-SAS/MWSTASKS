@@ -66,6 +66,16 @@ with sync_playwright() as p:
     checks["panel_tiempo_por_estado"] = panel.locator("[data-mawesi=state-times] [data-mawesi=sla-state]").count() >= 1
     pg.screenshot(path=f"{OUT}/sla-panel.png")
 
+    # 3b. El vencimiento, en el idioma del perfil aunque el navegador hable otro
+    call("PATCH", "/api/users/me/profile/", {"language": "es"})
+    pg.goto(f"{BASE}/{WS}/browse/CQA-{issue['sequence_id']}/", wait_until="networkidle")
+    try:
+        expect(panel.locator("[data-mawesi=sla-deadline]")).to_contain_text(re.compile(r"Vence: (lun|mar|mié|jue|vie|sáb|dom), \d\d (ene|feb|mar|abr|may|jun|jul|ago|sept?|oct|nov|dic), \d\d:\d\d"), timeout=15000)
+        checks["vencimiento_en_espanol"] = True
+    except AssertionError as e:
+        checks["vencimiento_en_espanol"] = False; print(str(e)[:300])
+    call("PATCH", "/api/users/me/profile/", {"language": "en"})
+
     # 4. Si no se puede leer lo guardado, no se puede guardar (pisaría el SLA con los valores por defecto)
     pg.route("**/sla/", lambda r: r.fulfill(status=500, body="{}") if r.request.method == "GET" else r.continue_())
     pg.goto(f"{BASE}/{WS}/settings/projects/{pid}/mawesi-sla/", wait_until="networkidle")

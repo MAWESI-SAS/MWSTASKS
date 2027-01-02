@@ -167,7 +167,7 @@ with sync_playwright() as p:
     URL = f"{BASE}/{WS}/mawesi/te-toca/"
 
     # ---- Con el diseño de siempre: qué aparece y cómo se lee
-    pg.goto(URL, wait_until="networkidle")
+    pg.goto(URL + "?diseno=anterior", wait_until="networkidle")
     ok("los grupos en orden", lambda: expect(pg.locator(".mw-turn-list h2")).to_have_text([re.compile("Te preguntaron"), re.compile("Para aprobar"), re.compile("Vencidas")]))
     before = counts()
     ok("la pestaña dice lo mismo que el servidor", lambda: expect(pg.locator("[data-mawesi=waiting-tab-mine]")).to_contain_text(str(before["mine"])))

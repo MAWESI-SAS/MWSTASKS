@@ -17,7 +17,7 @@ import { useT } from "../../i18n";
 import { apiError } from "../../lib/api-error";
 import { parseDecimal } from "../../lib/number";
 import { ButtonAvatars, EUserPermissions, Input, PageHead, TOAST_TYPE, setToast, useUser, useUserPermissions } from "../../plane";
-import { formatHours } from "../../worklog/format";
+import { formatHours } from "../../worklog/format-hours";
 
 const selectClass = "block h-9 rounded-md border border-subtle bg-surface-1 px-2 text-13 text-primary";
 

@@ -64,6 +64,7 @@ with sync_playwright() as p:
 
     # 2. Árbol → lista → "Nueva tarea desde plantilla": crea la tarea en esa lista y la abre
     pg.goto(f"{BASE}/{WS}/projects/{pid}/issues/", wait_until="networkidle"); pg.wait_for_timeout(2000)
+    pg.locator("[data-mawesi=design-menu][aria-expanded=false]").click()  # en el diseño nuevo el menú lateral arranca cerrado
     tree = pg.locator("[data-mawesi=module-tree]").first
     folder = tree.locator("[data-mawesi=tree-folder]", has_text=FOLDER)
     if folder.get_attribute("aria-expanded") != "true":
