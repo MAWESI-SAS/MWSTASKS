@@ -7,6 +7,7 @@ from plane.urls import urlpatterns as plane_urlpatterns
 
 from plane_mawesi import tokens
 from plane_mawesi.auth import views as auth
+from plane_mawesi.views import agent_status as ag
 from plane_mawesi.views import analytics as an
 from plane_mawesi.views import apidocs
 from plane_mawesi.views import attachments as at
@@ -77,6 +78,15 @@ GUARDED = [
          dp.GuardedIssueRelationKeyEndpoint.as_view(http_method_names=["get", "post"]), name="work-item-relation-list"),
 ]
 
+# Crear un comentario: el "@Nombre" de un empleado AI se vuelve mención antes de que Plane lo guarde (ver mentions.py).
+COMMENTS = [
+    path(f"api/{ISSUE}/comments/", ag.MentioningCommentViewSet.as_view({"get": "list", "post": "create"}),
+         name="project-issue-comment"),
+    path(f"api/v1/{ISSUE}/comments/", ag.MentioningCommentKeyEndpoint.as_view(http_method_names=["get", "post"]), name="comment"),
+    path(f"api/v1/{PROJECT}/work-items/<uuid:issue_id>/comments/",
+         ag.MentioningCommentKeyEndpoint.as_view(http_method_names=["get", "post"]), name="work-item-comment-list"),
+]
+
 # Analytics → "Created vs Resolved" con la historia migrada y "Resolved" por fecha de cierre (ver views/analytics.py).
 ANALYTICS = [
     path("api/workspaces/<str:slug>/advance-analytics-charts/", an.WorkspaceCompletionChartEndpoint.as_view(),
@@ -88,6 +98,7 @@ ANALYTICS = [
 # Todas las rutas de la web aceptan también el token personal, con los permisos de su dueño (ver tokens.py).
 urlpatterns = tokens.with_tokens([
     *GUARDED,
+    *COMMENTS,
     *ANALYTICS,
     path("api/mawesi/ping/", w.PingEndpoint.as_view(), name="mawesi-ping"),
     # Documentación de toda la API (OpenAPI): página para el navegador y el schema en JSON o YAML (ver plane_mawesi/apidocs.py).
@@ -112,6 +123,7 @@ urlpatterns = tokens.with_tokens([
     path(f"api/mawesi/{PROJECT}/sla/issues/", sl.SlaBatchEndpoint.as_view(), name="mawesi-sla-batch"),
     path(f"api/mawesi/{ISSUE}/sla/", sl.IssueSlaEndpoint.as_view(), name="mawesi-sla-issue"),
     path(f"api/mawesi/{ISSUE}/trip/", tr.IssueTripEndpoint.as_view(), name="mawesi-trip"),
+    path(f"api/mawesi/{ISSUE}/agent/", ag.IssueAgentEndpoint.as_view(), name="mawesi-agent"),
     # Plantillas de tarea.
     path(f"api/mawesi/{PROJECT}/templates/", tp.TemplatesEndpoint.as_view(), name="mawesi-templates"),
     path(f"api/mawesi/{PROJECT}/templates/<uuid:template_id>/", tp.TemplateDetailEndpoint.as_view(), name="mawesi-template"),

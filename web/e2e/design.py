@@ -46,15 +46,21 @@ def go(page, url):
     page.locator("[data-mawesi=design-band], [data-mawesi=topbar]").first.wait_for(timeout=90000)
 
 
-def styling(context, url, editors):
-    """Segundos que el navegador pasa calculando estilos hasta que la pantalla tiene `editors` editores y se calma. No
+def styling(context, url, editors, comments):
+    """Segundos que el navegador pasa calculando estilos hasta que la pantalla cargó `editors` editores y se calma. No
     depende de cuánto tarde el servidor; se compara contra el otro diseño, en la misma máquina. En una pestaña nueva: la
     cuenta es de cada proceso y al reusar una puede volver a cero."""
     page = context.new_page()
     cdp = context.new_cdp_session(page)
     cdp.send("Performance.enable")
     go(page, url)
-    page.wait_for_function(f"document.querySelectorAll('.ProseMirror').length >= {editors}", timeout=90000)
+    if comments:  # cada uno carga su editor cuando está cerca de verse (ext/detail/lazy-text.tsx)
+        for i in range(editors):
+            text = page.locator("[id^=comment-]").nth(i)
+            text.scroll_into_view_if_needed(timeout=90000)
+            text.locator(".ProseMirror").wait_for(timeout=90000)
+    else:
+        page.wait_for_function(f"document.querySelectorAll('.ProseMirror').length >= {editors}", timeout=90000)
     page.wait_for_timeout(1500)
     spent = next(m["value"] for m in cdp.send("Performance.getMetrics")["metrics"] if m["name"] == "RecalcStyleDuration")
     page.close()
@@ -223,10 +229,11 @@ with sync_playwright() as p:
     stickies = pg.evaluate(BULK, [f"/api/workspaces/{WS}/stickies/", [{"name": f"Nota {n}", "description_html": LONG} for n in range(30)]])
     old = b.new_context(viewport={"width": 1440, "height": 900}, storage_state={"cookies": cx.storage_state()["cookies"], "origins": []})
     for name, url, editors in (("una tarea con 46 comentarios", f"{BASE}/{WS}/browse/CQA-{busy['sequence_id']}/", 46), ("el Inicio con 30 notas", HOME, 30)):
-        was, now = styling(old, url, editors), styling(cx, url, editors)
+        comments = url != HOME
+        was, now = styling(old, url, editors, comments), styling(cx, url, editors, comments)
         limit = 2.5 * was + 0.5
         if now > limit:  # una pausa de la máquina no es una falla; la que se frena de verdad pasa el doble del límite siempre
-            now = min(now, styling(cx, url, editors))
+            now = min(now, styling(cx, url, editors, comments))
         ok(f"{name} no se frena (estilos: {now:.1f} s; en el de siempre, {was:.1f} s)", lambda: now <= limit)
     old.close()
     call("DELETE", f"{A}/issues/{busy['id']}/")

@@ -6,7 +6,7 @@ import datetime as dt
 import pytest
 from django.utils import timezone
 
-from plane.db.models import APIToken, Issue, IssueAssignee, IssueComment, Project, ProjectMember, State
+from plane.db.models import APIToken, Issue, IssueActivity, IssueAssignee, IssueComment, Project, ProjectMember, State
 
 from plane_mawesi import waiting as W
 from plane_mawesi.agents import TOKEN_LABEL
@@ -162,8 +162,29 @@ def test_lo_viejo_va_aparte_y_no_cuenta(url, task, states, bot, create_user, ses
 
 
 def test_la_misma_tarea_puede_esperar_por_dos_cosas(url, task, states, bot, create_user, session_client):
-    say(task("Doble", states["review"], [create_user], due=W.today() - dt.timedelta(days=1)), bot, mention(create_user))
+    t = task("Doble", states["review"], [create_user], due=W.today() - dt.timedelta(days=1))
+    say(t, bot, mention(create_user), days_ago=1)
+    say(t, bot)
     assert seen(session_client, url) == {("ask", "Doble"), ("review", "Doble"), ("due", "Doble")}
+
+
+def test_una_entrega_que_me_nombra_es_una_sola(url, task, states, bot, create_user, member_factory, session_client):
+    _, ana_client = member_factory("ana@x.co", MEMBER)
+    say(task("Mía", states["review"], [create_user]), bot, mention(create_user))
+    say(task("Sin nadie", states["review"]), bot, mention(create_user))
+    assert seen(session_client, url) == {("review", "Mía"), ("review", "Sin nadie")}
+    assert seen(ana_client, url) == {("free", "Sin nadie")}
+
+
+def test_cambiar_el_estado_tambien_contesta(url, task, states, bot, create_user, session_client):
+    t = task("Pregunta", states["doing"])
+    say(t, bot, mention(create_user), days_ago=1)
+    move = lambda who: IssueActivity.objects.create(issue=t, project_id=t.project_id, workspace_id=t.workspace_id, actor=who, verb="updated",
+                                                    field="state", old_value="In Progress", new_value="Approved")
+    move(bot)
+    assert seen(session_client, url) == {("ask", "Pregunta")}  # la movió otra cuenta
+    move(create_user)
+    assert seen(session_client, url) == set()
 
 
 def test_no_muestra_proyectos_ajenos(url, workspace, create_user, bot, member_factory):
@@ -182,7 +203,7 @@ def test_no_muestra_proyectos_ajenos(url, workspace, create_user, bot, member_fa
     ProjectMember.objects.create(project=other, workspace=workspace, member=ana, role=GUEST)
     assert client.get(url).json()["items"] == []
     ProjectMember.objects.filter(project=other, member=ana).update(role=MEMBER)
-    assert seen(client, url) == {("ask", "Secreto"), ("review", "Secreto"), ("due", "Secreto"), ("free", "Secreto libre")}
+    assert seen(client, url) == {("review", "Secreto"), ("due", "Secreto"), ("free", "Secreto libre")}
     Project.objects.filter(pk=other.pk).update(archived_at=timezone.now())
     assert client.get(url).json()["items"] == []
 
@@ -200,7 +221,9 @@ def test_quien_no_es_del_workspace_no_entra(url, member_factory):
 def test_las_consultas_no_crecen(url, task, states, bot, create_user, session_client, django_assert_max_num_queries):
     late = W.today() - dt.timedelta(days=1)
     for n in range(12):
-        say(task(f"T{n}", states["review"], [create_user] if n % 2 else [], due=late), bot, mention(create_user))
+        t = task(f"T{n}", states["review"], [create_user] if n % 2 else [], due=late)
+        say(t, bot, mention(create_user), days_ago=1)
+        say(t, bot)
     session_client.get(url)
     with django_assert_max_num_queries(17):
         assert len(session_client.get(url).json()["items"]) == 12 + 12 + 6

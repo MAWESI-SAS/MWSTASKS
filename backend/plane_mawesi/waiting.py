@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """"Te toca": lo que espera por una persona, sacado de los datos que ya hay en Plane. No guarda nada.
 
-- ask: alguien la mencionó en un comentario de una tarea abierta y no comentó después. Se va al responder.
-- review: la tarea está en revisión, el último comentario es de un empleado AI y ella es responsable. Se va al aprobar o
-  devolver, porque cambia el estado.
+- ask: alguien la mencionó en un comentario de una tarea abierta. Se va al responder o al cambiarle el estado: aprobar o
+  devolver también es contestar.
+- review: la tarea está en revisión, el último comentario es de un empleado AI y ella es responsable, o ese comentario la
+  nombra. Se va al aprobar o devolver, porque cambia el estado.
 - due: está abierta, a su nombre y con la fecha pasada. Se va al cambiar la fecha o terminarla.
 - free: como `review`, pero ninguna persona es responsable. La ven todos los del proyecto hasta que alguien la toma.
 
-Una tarea puede estar en más de un grupo: son cosas distintas por hacer. Lo de hace más de RECENT_DAYS se muestra aparte y
-no entra en los contadores.
+Una tarea puede estar en más de un grupo si son cosas distintas por hacer. Una entrega que la nombra es una sola: va en
+`review`, que es donde se aprueba. Lo de hace más de RECENT_DAYS se muestra aparte y no entra en los contadores.
 """
 import datetime as dt
 from typing import Iterable, NamedTuple, Optional
@@ -17,7 +18,7 @@ from typing import Iterable, NamedTuple, Optional
 from django.db.models import Max, Value
 from django.db.models.functions import StrIndex
 
-from plane.db.models import APIToken, Issue, IssueAssignee, IssueComment, ProjectMember, State
+from plane.db.models import APIToken, Issue, IssueActivity, IssueAssignee, IssueComment, ProjectMember, State
 
 from plane_mawesi.agents import TOKEN_LABEL
 from plane_mawesi.recurrence import TZ, today
@@ -41,7 +42,7 @@ class Item(NamedTuple):
         return (today() - self.day).days > RECENT_DAYS
 
 
-def _is(name, names) -> bool:
+def is_named(name, names) -> bool:
     return (name or "").strip().lower() in names
 
 
@@ -75,7 +76,7 @@ def waiting(user, projects: Iterable, agents: set) -> list:
         return []
     now, open_ids = today(), [i[0] for i in issues]
     project_of = {i[0]: i[1] for i in issues}
-    in_review = {i[0] for i in issues if _is(i[2], REVIEW)}
+    in_review = {i[0] for i in issues if is_named(i[2], REVIEW)}
     late = {i[0]: i[3] for i in issues if i[3] and i[3] < now}
 
     # La mención guarda el id de la persona en el HTML; Plane no la deja en otra tabla cuando viene de un comentario.
@@ -83,8 +84,9 @@ def waiting(user, projects: Iterable, agents: set) -> list:
     asked = _last(IssueComment.objects.filter(issue_id__in=open_ids)
                   .alias(found=StrIndex("comment_html", Value(f'entity_identifier="{user.id}"'))).filter(found__gt=0)
                   .exclude(actor=user))
-    replies = dict(IssueComment.objects.filter(issue_id__in=asked, actor=user).order_by().values_list("issue_id").annotate(Max("created_at")))
-    asked = {k: v for k, v in asked.items() if k not in replies or replies[k] <= v.at}
+    for answers in (IssueComment.objects.filter(actor=user), IssueActivity.objects.filter(actor=user, field="state")):
+        last_by_me = dict(answers.filter(issue_id__in=asked).order_by().values_list("issue_id").annotate(Max("created_at")))
+        asked = {k: v for k, v in asked.items() if k not in last_by_me or last_by_me[k] <= v.at}
     last = _last(IssueComment.objects.filter(issue_id__in=in_review | set(late)))
 
     owners = {}
@@ -94,15 +96,19 @@ def waiting(user, projects: Iterable, agents: set) -> list:
     people = set(ProjectMember.objects.filter(project_id__in=projects, is_active=True).exclude(member_id__in=agents)
                  .values_list("project_id", "member_id"))
 
-    out = [Item("ask", issue_id, said.day, said.comment_id) for issue_id, said in asked.items()]
+    out = []
     for issue_id in in_review:
         said, owned_by = last.get(issue_id), owners.get(issue_id, ())
         if said is None or said.actor_id not in agents:
             continue
-        if user.id in owned_by:
+        named = issue_id in asked and asked[issue_id].comment_id == said.comment_id
+        if named:
+            del asked[issue_id]
+        if named or user.id in owned_by:
             out.append(Item("review", issue_id, said.day, said.comment_id))
         elif not any((project_of[issue_id], who) in people for who in owned_by):
             out.append(Item("free", issue_id, said.day, said.comment_id))
+    out += [Item("ask", issue_id, said.day, said.comment_id) for issue_id, said in asked.items()]
     out += [Item("due", issue_id, day, last[issue_id].comment_id if issue_id in last else None) for issue_id, day in late.items()
             if user.id in owners.get(issue_id, ())]
     return sorted(out, key=lambda i: (i.day, str(i.issue_id)), reverse=True)
@@ -121,6 +127,6 @@ def targets(projects: Iterable) -> dict:
     for pk, name, project_id in State.objects.filter(project_id__in=projects).order_by("sequence").values_list("id", "name", "project_id"):
         found = out.setdefault(project_id, {"approve": None, "send_back": None})
         for key, names in (("approve", APPROVED), ("send_back", PROGRESS)):
-            if found[key] is None and _is(name, names):
+            if found[key] is None and is_named(name, names):
                 found[key] = {"id": str(pk), "name": name}
     return out

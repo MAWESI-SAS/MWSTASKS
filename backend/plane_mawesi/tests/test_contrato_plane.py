@@ -108,10 +108,11 @@ def test_rutas_que_tapan_las_dependencias():
     sus métodos, el control dejaría de aplicarse sin avisar."""
     from django.urls import resolve
 
-    from plane.api.views import IssueDetailAPIEndpoint, IssueRelationListCreateAPIEndpoint
-    from plane.app.views import IssueRelationViewSet, IssueViewSet
+    from plane.api.views import IssueCommentListCreateAPIEndpoint, IssueDetailAPIEndpoint, IssueRelationListCreateAPIEndpoint
+    from plane.app.views import IssueCommentViewSet, IssueRelationViewSet, IssueViewSet
     from plane.urls import urlpatterns  # noqa: F401  (Plane sigue exponiendo sus rutas)
 
+    from plane_mawesi.views import agent_status as ag
     from plane_mawesi.views import dependencies as dp
 
     ids = "00000000-0000-0000-0000-000000000001"
@@ -125,6 +126,11 @@ def test_rutas_que_tapan_las_dependencias():
     }
     for path, view in expected.items():
         assert resolve(path).func.cls is view, path
+    for path, view in {f"/api/{base}/issues/{ids}/comments/": ag.MentioningCommentViewSet,
+                       f"/api/v1/{base}/issues/{ids}/comments/": ag.MentioningCommentKeyEndpoint,
+                       f"/api/v1/{base}/work-items/{ids}/comments/": ag.MentioningCommentKeyEndpoint}.items():
+        assert resolve(path).func.cls is view, path
+    assert "create" in dir(IssueCommentViewSet) and "post" in dir(IssueCommentListCreateAPIEndpoint)
     assert {"partial_update", "update", "retrieve", "destroy"} <= set(dir(IssueViewSet))
     assert "patch" in dir(IssueDetailAPIEndpoint) and "post" in dir(IssueRelationListCreateAPIEndpoint)
     assert "create" in dir(IssueRelationViewSet)

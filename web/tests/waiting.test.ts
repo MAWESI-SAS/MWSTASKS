@@ -67,7 +67,7 @@ test("lo que se escribe llega como texto, un párrafo por renglón", () => {
 });
 
 test("la pantalla se ve igual con los dos diseños", () => {
-  for (const file of ["waiting/waiting.css", "ui/face.css"]) {
+  for (const file of ["waiting/waiting.css", "ui/face.css", "detail/agent-strip.css"]) {
     const css = readFileSync(new URL(`../ext/${file}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!css.includes("data-mawesi-design") && !css.includes(":has("), file);
   }

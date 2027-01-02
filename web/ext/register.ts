@@ -10,6 +10,7 @@ import "./theme/shell.css";
 import "./folders/tree.css";
 import "./board/card-style.css";
 import "./ui/face.css";
+import "./detail/agent-strip.css";
 // Antes que nada dibuje: elige el diseño (y sus estilos solo valen con el nuevo prendido).
 import "./design/mode";
 import "./design/design.css";
