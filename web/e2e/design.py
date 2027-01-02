@@ -333,6 +333,29 @@ with sync_playwright() as p:
     tp.route(re.compile(r"/home/$"), lambda r: r.fulfill(status=500, body="{}"))
     go(tp, HOME)
     ok("si falla el mapa, quedan el saludo y los bloques de Plane", lambda: expect(tp.locator("[data-mawesi=design-home] h1")).to_be_visible() or expect(tp.get_by_text("Recientes", exact=True)).to_be_visible())
+    # El mapa con pocos días: 9 cerradas hace rato y 9 que siguen abiertas
+    me_, other = me, "00000000-0000-4000-8000-000000000001"
+    brief = lambda n, group: {"id": f"00000000-0000-4000-9000-{n:012d}", "key": f"CQA-{900 + n}", "name": f"Tarea {n}", "group": group}
+    def map_with(yours):
+        who = me_ if yours else other
+        return {"days": [f"2026-12-{d}" for d in range(21, 28)], "moved": 30, "finished": 9, "mine": [], "mine_total": 0,
+                "tasks": [{**brief(n, "completed"), "yours": yours, "path": [who, who] + [None] * 5} for n in range(9)],
+                "more": [{**brief(n, "started"), "yours": False, "path": [None] * 3 + [other] * 4} for n in range(9, 18)],
+                "people": {i: {"name": name, "avatar_url": None, "is_ai": False} for i, name in ((me_, "QA"), (other, "Ana Rojas"))}}
+    tp.unroute(re.compile(r"/home/$"))
+    shape = {"yours": True}
+    tp.route(re.compile(r"/home/$"), lambda r: r.fulfill(json=map_with(shape["yours"])))
+    drawn, says = tp.locator("[data-mawesi=design-home-map] li"), tp.locator("h2 small", has_text="Se ven")
+    go(tp, HOME)
+    ok("en el computador, las 9 primeras", lambda: expect(drawn).to_have_count(9) or expect(drawn.first).to_contain_text("Tarea 0"))
+    ok("dice que las propias van primero", lambda: expect(says).to_have_text("Se ven 9 de 30. Primero, las que pasaron por ti."))
+    tp.set_viewport_size({"width": 390, "height": 844})
+    ok("en el celular se completan con las que sí se ven", lambda: expect(drawn).to_have_count(9) or expect(drawn.first).to_contain_text("CQA-909"))
+    ok("y si ninguna es propia, no lo dice", lambda: expect(says).to_have_text("Se ven 9 de 30."))
+    tp.screenshot(path=f"{OUT}/diseno-inicio-celular.png")
+    shape["yours"] = False
+    tp.set_viewport_size({"width": 1440, "height": 900}); go(tp, HOME)
+    ok("tampoco en el computador", lambda: expect(says).to_have_text("Se ven 9 de 30."))
     part.close()
 
     call("DELETE", f"{I}/")

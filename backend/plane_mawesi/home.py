@@ -13,6 +13,7 @@ from plane_mawesi.sla import Calendar
 from plane_mawesi.trip import Event
 
 DAYS = 7
+PHONE_DAYS = 3  # los que entran en el celular (web/ext/design/home-map.tsx)
 MAX_TASKS = 9  # más líneas no se distinguen
 
 
@@ -49,12 +50,20 @@ def moved(events: Iterable[tuple]) -> dict:
     return out
 
 
-def pick(tasks: dict, user_id: str, open_ids: set, n: int = MAX_TASKS) -> list:
-    """Las que se dibujan: primero las de esta persona, después las que cambiaron de manos, las abiertas y las recientes."""
+def shows(end: Optional[dt.datetime], days: list, cal: Calendar, n: int = PHONE_DAYS) -> bool:
+    """Si una tarea cerrada en `end` (None: sigue abierta) tiene línea en los últimos `n` días: la tiene hasta que se cierra."""
+    return end is None or end >= _day_end(days[-n - 1], cal)
+
+
+def pick(tasks: dict, user_id: str, open_ids: set, phone_ids: set, n: int = MAX_TASKS) -> list:
+    """Las que se dibujan, en orden: primero las de esta persona, después las que cambiaron de manos, las abiertas y las
+    recientes. Son las primeras `n` y, para el celular, las primeras `n` de `phone_ids`, que pueden ser otras."""
     def rank(issue_id):
         m = tasks[issue_id]
         return user_id in m.people, len(m.people) > 1, issue_id in open_ids, m.last
-    return sorted(tasks, key=rank, reverse=True)[:n]
+    ranked = sorted(tasks, key=rank, reverse=True)
+    phone = set([k for k in ranked if k in phone_ids][:n])
+    return [k for i, k in enumerate(ranked) if i < n or k in phone]
 
 
 def path(events: Iterable[Event], days: list, cal: Calendar, end: Optional[dt.datetime] = None) -> list:

@@ -35,6 +35,7 @@ class Item(NamedTuple):
     group: str
     issue_id: object
     day: dt.date
+    at: dt.datetime  # lo último que pasó: ordena las del mismo día
     comment_id: Optional[object] = None
 
     @property
@@ -71,13 +72,13 @@ def waiting(user, projects: Iterable, agents: set) -> list:
     """Lo que espera por `user` en `projects`, lo más nuevo primero."""
     projects = list(projects)
     issues = list(Issue.issue_objects.filter(project_id__in=projects).exclude(state__group__in=CLOSED)
-                  .values_list("id", "project_id", "state__name", "target_date"))
+                  .values_list("id", "project_id", "state__name", "target_date", "created_at"))
     if not issues:
         return []
     now, open_ids = today(), [i[0] for i in issues]
     project_of = {i[0]: i[1] for i in issues}
     in_review = {i[0] for i in issues if is_named(i[2], REVIEW)}
-    late = {i[0]: i[3] for i in issues if i[3] and i[3] < now}
+    late = {i[0]: (i[3], i[4]) for i in issues if i[3] and i[3] < now}
 
     # La mención guarda el id de la persona en el HTML; Plane no la deja en otra tabla cuando viene de un comentario.
     # STRPOS y no `contains`: con LIKE, Postgres revisa el texto de todos los comentarios antes de filtrar por tarea.
@@ -105,13 +106,15 @@ def waiting(user, projects: Iterable, agents: set) -> list:
         if named:
             del asked[issue_id]
         if named or user.id in owned_by:
-            out.append(Item("review", issue_id, said.day, said.comment_id))
+            out.append(Item("review", issue_id, said.day, said.at, said.comment_id))
         elif not any((project_of[issue_id], who) in people for who in owned_by):
-            out.append(Item("free", issue_id, said.day, said.comment_id))
-    out += [Item("ask", issue_id, said.day, said.comment_id) for issue_id, said in asked.items()]
-    out += [Item("due", issue_id, day, last[issue_id].comment_id if issue_id in last else None) for issue_id, day in late.items()
-            if user.id in owners.get(issue_id, ())]
-    return sorted(out, key=lambda i: (i.day, str(i.issue_id)), reverse=True)
+            out.append(Item("free", issue_id, said.day, said.at, said.comment_id))
+    out += [Item("ask", issue_id, said.day, said.at, said.comment_id) for issue_id, said in asked.items()]
+    for issue_id, (day, created) in late.items():
+        if user.id in owners.get(issue_id, ()):
+            said = last.get(issue_id)
+            out.append(Item("due", issue_id, day, said.at if said else created, said.comment_id if said else None))
+    return sorted(out, key=lambda i: (i.day, i.at, str(i.issue_id)), reverse=True)
 
 
 def counts(items: list) -> dict:
