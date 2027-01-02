@@ -359,11 +359,29 @@ IssueComment.objects.create(issue=i, project_id=i.project_id, workspace_id=i.wor
     for w, h in ((1100, 760), (820, 1000), (390, 844), (360, 740)):
         pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(500)
         ok(f"nada se sale a {w} px", lambda: pg.evaluate(fit))
+
+    shown = lambda name: pane.get_by_role("button", name=name, exact=True).evaluate("(b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }")
+    # ---- El aviso con "Deshacer" no tapa los botones en ninguna pantalla ancha, tampoco con el formulario abierto
+    review = next(i for i, name in states.items() if name == "In Review")
+    for design, sizes in (("nuevo", ((1440, 900), (1024, 768), (900, 700))), ("anterior", ((1440, 900), (1024, 768)))):
+        for w, h in sizes:
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.goto(f"{URL}?diseno={design}", wait_until="networkidle")
+            row("m5").click(); press("Aprobar")
+            text = f"{key['m5']} pasó a «Approved»"
+            told(text)
+            note = pg.get_by_role("dialog").filter(has_text=text)
+            row("m4").click()
+            ok(f"{design}, {w} px: el aviso no tapa aprobar ni devolver", lambda: soon(lambda: shown("Aprobar") and shown("Devolver"), 3) and note.is_visible() and note.hover() is None)
+            press("Devolver")
+            ok(f"{design}, {w} px: ni el formulario abierto", lambda: soon(lambda: shown("Devolver") and shown("Cancelar"), 3) and note.is_visible())
+            pg.screenshot(path=f"{OUT}/waiting-undo-{design}-{w}.png")
+            call("PATCH", f"{A}/issues/{ids['m5']}/", {"state_id": review})
+    pg.goto(URL + "?diseno=nuevo", wait_until="networkidle"); pg.set_viewport_size({"width": 360, "height": 740})
     row("back").click()
     ok("en el celular, lo que se lee queda arriba de la lista", lambda: pane.bounding_box()["y"] < row("back").bounding_box()["y"])
     pg.wait_for_timeout(600); pg.screenshot(path=f"{OUT}/waiting-phone.png")
     row("m4").click()
-    shown = lambda name: pane.get_by_role("button", name=name, exact=True).evaluate("(b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }")
     ok("la entrega es más larga que la pantalla", lambda: soon(lambda: pane.bounding_box()["height"] > 900))
     for name in ("al llegar", "a mitad de la lectura"):
         ok(f"en el celular, aprobar y devolver están a la vista: {name}", lambda: soon(lambda: shown("Aprobar") and shown("Devolver"), 5))

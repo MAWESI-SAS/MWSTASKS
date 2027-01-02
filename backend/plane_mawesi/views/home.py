@@ -43,7 +43,8 @@ def _brief(issue):
 
 
 class HomeEndpoint(PlaneSessionAPIView):
-    """GET → {days, moved, finished, tasks, people, mine, mine_total}. Solo de los proyectos donde quien llama es miembro."""
+    """GET → {days, moved, finished, tasks, more, people, mine, mine_total}. Solo de los proyectos donde quien llama es miembro.
+    `more`: siguen a `tasks`, en el mismo orden, para que el celular complete las que se cerraron antes de sus 3 días."""
 
     def get(self, request, slug):
         if not services.works_in(request.user, slug):
@@ -56,19 +57,14 @@ class HomeEndpoint(PlaneSessionAPIView):
 
         moved = H.moved(_movements(projects, since))
         # Sin las borradas, archivadas ni borradores, que también dejan historial.
-        groups = dict(Issue.issue_objects.filter(pk__in=moved, project_id__in=projects).values_list("id", "state__group"))
-        moved = {k: v for k, v in moved.items() if k in groups}
-        picked = H.pick(moved, me, {k for k, g in groups.items() if g not in CLOSED})
+        found = Issue.issue_objects.filter(pk__in=moved, project_id__in=projects).values_list("id", "state__group", "completed_at")
+        ends = {k: ((group == "completed" and at) or moved[k].last) if group in CLOSED else None for k, group, at in found}
+        moved = {k: v for k, v in moved.items() if k in ends}
+        picked = H.pick(moved, me, {k for k, end in ends.items() if end is None}, {k for k, end in ends.items() if H.shows(end, days, cal)})
         issues = {i.id: i for i in Issue.issue_objects.filter(pk__in=picked).select_related("project", "state")}
         history = events_of(list(issues.values()))
-        tasks = []
-        for issue_id in picked:
-            issue = issues[issue_id]
-            events, _ = history[issue_id]
-            end = None
-            if issue.state and issue.state.group in CLOSED:
-                end = (issue.state.group == "completed" and issue.completed_at) or moved[issue_id].last
-            tasks.append({**_brief(issue), "path": H.path(events, days, cal, end)})
+        lines = [{**_brief(issues[k]), "yours": me in moved[k].people, "path": H.path(history[k][0], days, cal, ends[k])}
+                 for k in picked if k in issues]
 
         agents = {str(i) for i in APIToken.objects.filter(label=TOKEN_LABEL, workspace__slug=slug).values_list("user_id", flat=True)}
         mine = (Issue.issue_objects.filter(project_id__in=projects, issue_assignee__assignee=request.user,
@@ -79,8 +75,9 @@ class HomeEndpoint(PlaneSessionAPIView):
             "days": days,
             "moved": len(moved),
             "finished": Issue.issue_objects.filter(project_id__in=projects, state__group="completed", completed_at__gte=since).count(),
-            "tasks": tasks,
-            "people": people_of({me} | {u for t in tasks for u in t["path"] if u}, agents),
+            "tasks": lines[:H.MAX_TASKS],
+            "more": lines[H.MAX_TASKS:],
+            "people": people_of({me} | {u for t in lines for u in t["path"] if u}, agents),
             "mine": [{**_brief(i), "project": i.project.name, "state": i.state.name if i.state else "", "priority": i.priority,
                       "target_date": i.target_date} for i in first[:MINE]],
             "mine_total": mine.count(),

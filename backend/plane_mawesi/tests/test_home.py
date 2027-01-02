@@ -11,6 +11,7 @@ from plane.db.models import APIToken, Issue, IssueActivity, IssueAssignee, Proje
 
 from plane_mawesi import home as H
 from plane_mawesi.agents import TOKEN_LABEL
+from plane_mawesi.recurrence import today
 from plane_mawesi.sla import Calendar
 from plane_mawesi.tests.conftest import ADMIN, GUEST, MEMBER, make_user
 from plane_mawesi.trip import Event
@@ -40,8 +41,19 @@ def test_quien_la_tenia_al_terminar_cada_dia():
 def test_primero_las_propias_despues_las_que_cambiaron_de_manos():
     tasks = H.moved([("sola", at(21, 17), "ana"), ("relevo", at(15), "ana"), ("relevo", at(16), "bot"),
                      ("cerrada", at(21, 18), "ana"), ("cerrada", at(21, 18), "bot"), ("propia", at(14), "yo")])
-    assert H.pick(tasks, "yo", {"sola", "relevo", "propia"}) == ["propia", "relevo", "cerrada", "sola"]
-    assert H.pick(tasks, "yo", {"sola"}, 1) == ["propia"]
+    assert H.pick(tasks, "yo", {"sola", "relevo", "propia"}, set()) == ["propia", "relevo", "cerrada", "sola"]
+    assert H.pick(tasks, "yo", {"sola"}, set(), 1) == ["propia"]
+    # El celular tiene su propia cuota, en el mismo orden: las que ya entraban no se repiten.
+    assert H.pick(tasks, "yo", {"sola"}, {"cerrada", "sola"}, 1) == ["propia", "cerrada"]
+    assert H.pick(tasks, "yo", {"sola"}, {"propia", "sola"}, 1) == ["propia"]
+
+
+def test_cuales_tienen_linea_en_el_celular():
+    days = H.last_days(WED, CAL, 7)  # los últimos 3: lun 19, mar 20, mié 21
+    for end in (None, at(16, 23), at(17), at(19), at(21)):  # la cerrada el sábado 17 se ve el lunes
+        in_phone = any(H.path([Event(at(1), "ana")], days, CAL, end)[-H.PHONE_DAYS:])
+        assert H.shows(end, days, CAL) == in_phone, end
+    assert not H.shows(at(16, 23), days, CAL) and H.shows(at(17), days, CAL)
 
 
 @pytest.fixture
@@ -83,6 +95,26 @@ def test_inicio_por_la_api(url, issue, project, workspace, create_user, member_f
 
 
 @pytest.mark.django_db
+def test_al_celular_le_llegan_tareas_que_si_puede_mostrar(url, project, workspace, create_user, member_factory, session_client):
+    """Quien cerró casi todo hace días veía 2 líneas: se elegían 9 entre 7 días y en el celular entran 3."""
+    ana, _ = member_factory("ana@x.co", MEMBER)
+    done = State.objects.create(name="Done", group="completed", project=project, workspace=workspace)
+    long_ago = H.start_of(H.last_days(today(), CAL), CAL) + dt.timedelta(hours=1)
+    def make(name, who, **extra):
+        i = Issue.objects.create(name=name, project=project, workspace=workspace, **extra)
+        Issue.objects.filter(pk=i.pk).update(created_by=who, **({"created_at": long_ago, "completed_at": long_ago} if extra else {}))
+    for n in range(H.MAX_TASKS):
+        make(f"Cerrada por mí {n}", create_user, state=done)
+    for n in range(H.MAX_TASKS + 2):
+        make(f"De Ana {n}", ana)
+    d = session_client.get(url).json()
+    assert [t["yours"] for t in d["tasks"]] == [True] * H.MAX_TASKS  # en el computador, las de siempre
+    assert not any(any(t["path"][-H.PHONE_DAYS:]) for t in d["tasks"])  # y ninguna se ve en el celular
+    assert len(d["more"]) == H.MAX_TASKS and all(t["path"][-1] == str(ana.id) and not t["yours"] for t in d["more"])
+    assert d["moved"] == 2 * H.MAX_TASKS + 2
+
+
+@pytest.mark.django_db
 def test_no_muestra_proyectos_ajenos(url, issue, workspace, create_user, member_factory):
     other = Project.objects.create(name="Reservado", identifier="RES", workspace=workspace, created_by=create_user)
     ProjectMember.objects.create(project=other, workspace=workspace, member=create_user, role=ADMIN)
@@ -118,4 +150,4 @@ def test_las_consultas_no_crecen_con_las_tareas(url, project, workspace, create_
     session_client.get(url)
     with django_assert_max_num_queries(18):
         d = session_client.get(url).json()
-    assert len(d["tasks"]) == H.MAX_TASKS and len(d["mine"]) == 6 and d["mine_total"] == 20
+    assert len(d["tasks"]) == H.MAX_TASKS and d["more"] == [] and len(d["mine"]) == 6 and d["mine_total"] == 20

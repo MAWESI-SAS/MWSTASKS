@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { lay, levelOf, order, points, stays } from "../ext/design/home-lines.ts";
+import { choose, lay, levelOf, order, points, stays } from "../ext/design/home-lines.ts";
 import { KEY, SIDEBAR, SIDEBAR_BEFORE, opposite, settle } from "../ext/design/mode.ts";
 import { fold, spread, strokes } from "../ext/design/trip-path.ts";
 
@@ -46,6 +46,17 @@ test("al volver, el navegador queda igual que antes del diseño nuevo", () => {
     assert.deepEqual(b.all(), start);
   }
   assert.equal(box().getItem(SIDEBAR_BEFORE), null);
+});
+
+test("donde se ven menos días, el lugar de las que se cerraron antes lo toman las siguientes", () => {
+  const task = (id: string, ...path: (string | null)[]) => ({ id, path });
+  const old = task("vieja", "ana", "ana", null, null);
+  const tasks = [old, task("abierta", null, "ana", "ana", "ana")];
+  const more = [task("b", null, null, "bot", "bot"), task("c", null, null, null, "bot")];
+  const ids = (skip: number, rest = more) => choose(tasks, rest, skip).map((t) => t.id);
+  assert.deepEqual(ids(0), ["vieja", "abierta"]); // con todos los días, las que eligió el servidor
+  assert.deepEqual(ids(2), ["abierta", "b"]); // con menos, las mismas en cantidad
+  assert.deepEqual(ids(2, []), ["abierta"]);
 });
 
 test("los tramos llenan el ancho, ninguno baja del mínimo y el más largo es el más ancho", () => {

@@ -149,6 +149,29 @@ export const TEXT_PATCHES: TextPatch[] = [
       ["export { FALLBACK_LANGUAGE,", "export { i18nInstance, FALLBACK_LANGUAGE,"],
     ],
   },
+  // Plane copia los nombres del menú dentro de un useMemo: los nuestros (ver nav.ts) quedaban en el idioma de la carga y no
+  // cambiaban al llegar el del perfil. Con el idioma entre las dependencias, se copian otra vez.
+  {
+    file: "apps/web/components/workspace/sidebar/sidebar-menu-items.tsx",
+    rules: [["const { t } = useTranslation();", "const { t, currentLocale } = useTranslation();"], ["[workspacePreferences]", "[workspacePreferences, currentLocale]"]],
+  },
+  {
+    file: "apps/web/app/(all)/[workspaceSlug]/(projects)/extended-sidebar.tsx",
+    rules: [
+      ['import type { EUserWorkspaceRoles } from "@plane/types";', 'import type { EUserWorkspaceRoles } from "@plane/types";\nimport { useTranslation } from "@plane/i18n";'],
+      ["const { workspaceSlug } = useParams();", "const { workspaceSlug } = useParams();\n  const { currentLocale } = useTranslation();"],
+      ["[workspaceSlug, currentWorkspaceNavigationPreferences, allowPermissions]", "[workspaceSlug, currentWorkspaceNavigationPreferences, allowPermissions, currentLocale]"],
+    ],
+  },
+  {
+    file: "apps/web/components/navigation/customize-navigation-dialog.tsx",
+    rules: [
+      ["const { t } = useTranslation();", "const { t, currentLocale } = useTranslation();"],
+      ["[workspaceSlug, allowPermissions, workspacePreferences]", "[workspaceSlug, allowPermissions, workspacePreferences, currentLocale]"],
+    ],
+  },
+  // Los temas en Ctrl + K: Plane traduce el texto en inglés ("Dark") y no la clave, que sí tiene traducción.
+  { file: "apps/web/components/power-k/ui/pages/preferences/themes-menu.tsx", rules: [["t(theme.i18n_label)", "t(theme.key)"]] },
   // "MMM dd, yyyy" fija el orden inglés. "PP" es la fecha corta de cada idioma: "Dec 29, 2026" y "29 dic 2026".
   { file: "packages/utils/dist/index.js", rules: [[/"MMM dd, yyyy"/g, '"PP"']] },
   // Textos que Plane escribió en inglés sin pasar por sus traducciones.
@@ -232,6 +255,15 @@ export const TEXT_PATCHES: TextPatch[] = [
   },
 
   // ---- Diseño ----
+  // Sin fondo propio, el texto oscuro quedaba sobre el degradado del marco (theme/shell.css). El mismo fondo que "Crear espacio de trabajo".
+  {
+    file: "apps/web/app/(all)/invitations/page.tsx",
+    rules: [['"flex h-full flex-col gap-y-2 overflow-hidden sm:flex-row sm:gap-y-0"', '"flex h-full flex-col gap-y-2 overflow-hidden bg-surface-1 sm:flex-row sm:gap-y-0"']],
+  },
+  {
+    file: "apps/web/app/(all)/workspace-invitations/page.tsx",
+    rules: [['"flex h-full w-full flex-col items-center justify-center px-3"', '"flex h-full w-full flex-col items-center justify-center bg-surface-1 px-3"']],
+  },
   // Tablero: columnas de 336px (en 1440px entraban 3 de 7). 280px y las vacías de 200px (siguen recibiendo tarjetas).
   {
     file: "apps/web/components/issues/issue-layouts/kanban/default.tsx",

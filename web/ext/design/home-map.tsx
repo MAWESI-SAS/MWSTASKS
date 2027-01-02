@@ -10,7 +10,7 @@ import { Link, useNavigate } from "react-router";
 import { useT } from "../i18n";
 import { useTranslation } from "../plane";
 import { Face } from "../ui/face";
-import { lay, levelOf, order, points, stays } from "./home-lines";
+import { choose, lay, levelOf, order, points, stays } from "./home-lines";
 import type { THome } from "./home-service";
 import { strokes } from "./trip-path";
 import { useWidth } from "./use-width";
@@ -18,6 +18,7 @@ import { useWidth } from "./use-width";
 const PITCH = 23;
 const GAP = 10;
 const CLOSED = ["completed", "cancelled"];
+const PHONE_DAYS = 3; // el servidor elige con este número las que manda en `more` (PHONE_DAYS en home.py)
 let drawn = false; // la línea se dibuja sola una vez por carga, no cada vez que se vuelve al Inicio
 
 type Props = { ws: string; me: string; home: THome };
@@ -32,16 +33,16 @@ export const HomeMap = ({ ws, me, home }: Props) => {
   const id = useId();
   const { people } = home;
   const small = width < 760;
-  const skip = small ? Math.max(0, home.days.length - 3) : 0;
+  const skip = small ? Math.max(0, home.days.length - PHONE_DAYS) : 0;
   const days = home.days.slice(skip);
 
   const { tasks, rows, height } = useMemo(() => {
-    const seen = home.tasks.map((task) => ({ task, path: task.path.slice(skip) })).filter(({ path }) => path.some(Boolean));
-    const lines = seen.map(({ path }, i) => stays(path, i));
+    const seen = choose(home.tasks, home.more ?? [], skip);
+    const lines = seen.map(({ path }, i) => stays(path.slice(skip), i));
     const ids = order(lines.flat().map((s) => s.who), me, (who) => !!people[who]?.is_ai);
     const laid = lay(lines, ids, home.days.length - skip, PITCH, GAP);
     const end = laid[laid.length - 1];
-    return { tasks: seen.map(({ task }, i) => ({ task, line: lines[i] })), rows: laid, height: end ? end.top + end.height : 0 };
+    return { tasks: seen.map((task, i) => ({ task, line: lines[i] })), rows: laid, height: end ? end.top + end.height : 0 };
   }, [home, me, people, skip]);
 
   const left = small ? 40 : 158;
@@ -62,13 +63,14 @@ export const HomeMap = ({ ws, me, home }: Props) => {
   const dayName = (iso: string, i: number) =>
     i === days.length - 1 ? t("home.today") : new Date(`${iso}T12:00:00Z`).toLocaleDateString(currentLocale, { weekday: "short", day: "numeric", timeZone: "UTC" });
   const mine = byWho.get(me);
+  const some = t(tasks.some(({ task }) => task.yours) ? "home.some_yours" : "home.some");
 
   // En el celular entran 3 días: puede haber menos tareas que las que llegaron, o ninguna.
   return (
     <>
       {tasks.length > 0 && (
         <h2>
-          {t("home.map")} {home.moved > tasks.length && <small>{t("home.some").replace("{n}", String(tasks.length)).replace("{m}", String(home.moved))}</small>}
+          {t("home.map")} {home.moved > tasks.length && <small>{some.replace("{n}", String(tasks.length)).replace("{m}", String(home.moved))}</small>}
         </h2>
       )}
       <div className="mw-map" ref={ref} style={{ height: tasks.length ? height + 34 : 0 }} data-hot={hot ? "" : undefined} data-first={first || undefined} data-mawesi="design-home-map">

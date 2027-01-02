@@ -7,14 +7,16 @@ import type { TIssuePriorities } from "../plane";
 import type { TPerson } from "./trip-service";
 
 type TBrief = { id: string; key: string; name: string; group: string };
-/** `path`: quién la tuvo cada día de `days`. null: todavía no existía o ya estaba cerrada. */
-export type TMoved = TBrief & { path: (string | null)[] };
+/** `path`: quién la tuvo cada día de `days`. null: todavía no existía o ya estaba cerrada. `yours`: pasó por quien mira. */
+export type TMoved = TBrief & { yours: boolean; path: (string | null)[] };
 export type TMine = TBrief & { project: string; state: string; priority: TIssuePriorities; target_date: string | null };
 export type THome = {
   days: string[];
   moved: number;
   finished: number;
   tasks: TMoved[];
+  /** Siguen a `tasks`, en el mismo orden: las que solo entran donde se ven menos días. */
+  more: TMoved[];
   people: Record<string, TPerson>;
   mine: TMine[];
   mine_total: number;

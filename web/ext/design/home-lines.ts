@@ -11,6 +11,13 @@ import type { TPoint } from "./trip-path";
 export type TStay = { task: number; who: string; from: number; to: number; rest: boolean; slot: number };
 export type TRow = { who: string; top: number; height: number; slots: number };
 
+/**
+ * Las que se dibujan cuando se ven los días desde `skip`. Con todos los días, `tasks`. Con menos, salen las que se cerraron
+ * antes y su lugar lo toman las siguientes (`more`), hasta completar las mismas.
+ */
+export const choose = <T extends { path: (string | null)[] }>(tasks: T[], more: T[], skip: number): T[] =>
+  (skip ? [...tasks, ...more] : tasks).filter(({ path }) => path.slice(skip).some(Boolean)).slice(0, tasks.length);
+
 export const stays = (path: (string | null)[], task: number): TStay[] => {
   const out: TStay[] = [];
   path.forEach((holder, day) => {

@@ -161,6 +161,20 @@ def test_lo_viejo_va_aparte_y_no_cuenta(url, task, states, bot, create_user, ses
     assert session_client.get(url + "?only=counts").json() == {"counts": d["counts"]}
 
 
+def test_las_del_mismo_dia_van_de_la_mas_nueva_a_la_mas_vieja(url, task, states, bot, create_user, session_client):
+    """Antes se ordenaban por el identificador interno: cualquiera podía quedar primera."""
+    noon = dt.datetime.combine(W.today() - dt.timedelta(days=2), dt.time(12), W.TZ)
+    hours = [3, -2, 5, 0, -4, 1]
+    for n in hours:
+        c = say(task(f"Entrega {n}", states["review"], [create_user]), bot)
+        IssueComment.objects.filter(pk=c.pk).update(created_at=noon + dt.timedelta(hours=n))
+        t = task(f"Vencida {n}", states["doing"], [create_user], due=W.today() - dt.timedelta(days=5))
+        Issue.objects.filter(pk=t.pk).update(created_at=noon + dt.timedelta(hours=n))  # sin comentarios: por cuándo se creó
+    names = [i["name"] for i in session_client.get(url).json()["items"]]
+    newest = sorted(hours, reverse=True)
+    assert names == [f"Entrega {n}" for n in newest] + [f"Vencida {n}" for n in newest]
+
+
 def test_la_misma_tarea_puede_esperar_por_dos_cosas(url, task, states, bot, create_user, session_client):
     t = task("Doble", states["review"], [create_user], due=W.today() - dt.timedelta(days=1))
     say(t, bot, mention(create_user), days_ago=1)
