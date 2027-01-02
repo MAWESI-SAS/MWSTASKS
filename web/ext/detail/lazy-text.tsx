@@ -86,14 +86,15 @@ export const LazyText = forwardRef<ComponentRef<typeof LiteTextEditor>, Componen
       return observer;
     };
     const load = watch(AHEAD, (inside) => inside && setNear(true));
-    const drop = watch(FAR, (inside) => {
+    // Sin caja que desplace (una tarea corta) el margen no cuenta, y se cerraría justo al dejar de verse.
+    const drop = root && watch(FAR, (inside) => {
       if (inside || !loaded.current) return; // al empezar avisa por todos, también por los que no tienen editor
       height.current = document.getElementById(anchor)?.offsetHeight;
       setNear(false);
     });
     return () => {
       load.disconnect();
-      drop.disconnect();
+      drop?.disconnect();
     };
   }, [id, anchor]);
 
