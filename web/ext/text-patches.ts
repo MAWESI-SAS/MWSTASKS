@@ -276,6 +276,30 @@ export const TEXT_PATCHES: TextPatch[] = [
   // Otros textos sueltos en inglés: la zona de borrar del tablero, "Agregar página", el código del proyecto y las analíticas.
   { file: "apps/web/components/issues/issue-layouts/kanban/kanban-delete-drop-zone.tsx", rules: SPANISH({ texts: ["Drop here to delete the work item."] }) },
   { file: `${IN_PROJECT}/pages/(list)/header.tsx`, rules: [...SPANISH({}), ['isCreatingPage ? "Adding" : "Add page"', 'tPlane(isCreatingPage ? "Adding" : "Add page")']] },
+  // La lista sin agrupar, Páginas y la pantalla de "no encontrada"
+  {
+    file: "apps/web/components/issues/issue-layouts/utils.tsx",
+    rules: [...SPANISH({}), ['`All ${isEpic ? "Epics" : "work items"}`', 'tPlane(isEpic ? "All Epics" : "All work items")']],
+  },
+  { file: "apps/web/components/pages/list/tab-navigation.tsx", rules: [...SPANISH({}), ["label={tab.label}", "label={tPlane(tab.label)}"]] },
+  {
+    file: "apps/web/components/pages/list/order-by.tsx",
+    rules: [['import { useTranslation } from "@plane/i18n";', 'import { useTranslation } from "@plane/i18n";\nimport { tPlane } from "@mawesi/plane-texts";'], ["{orderByDetails?.label}", '{tPlane(orderByDetails?.label ?? "")}'], ["label={option.label}", "label={tPlane(option.label)}"]],
+  },
+  {
+    file: "apps/web/components/pages/list/block-item-action.tsx",
+    rules: [...SPANISH({}), ['label={access === 0 ? "Public" : "Private"}', 'label={tPlane(access === 0 ? "Public" : "Private")}'], ["`Owned by: ${", '`${tPlane("Owned by:")} ${']],
+  },
+  {
+    file: "apps/web/app/not-found.tsx",
+    rules: SPANISH({
+      attrs: [
+        "Oops! Something went wrong.",
+        "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
+        "Go to Home",
+      ],
+    }),
+  },
   { file: "apps/web/components/project/form.tsx", rules: [['label="Project ID"', 'label={t("common.project_id")}']] },
   {
     file: "apps/web/components/analytics/select/project.tsx",
