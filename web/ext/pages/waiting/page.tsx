@@ -21,15 +21,20 @@ import { useActions } from "../../waiting/use-actions";
 import { useWaiting } from "../../waiting/use-waiting";
 import "../../waiting/waiting.css";
 
-type TRowProps = { item: TItem; person: TPerson | undefined; on: boolean; onPick: () => void };
+type TRowProps = { item: TItem; person: TPerson | undefined; on: boolean; onPick: () => void; marked: boolean; onMark?: (on: boolean) => void };
 
-const Row = ({ item, person, on, onPick }: TRowProps) => {
+const Row = ({ item, person, on, onPick, marked, onMark }: TRowProps) => {
   const t = useT();
   const { currentLocale } = useTranslation();
   const name = person?.name ?? t("waiting.someone");
   const due = item.group === "due";
   return (
-    <li>
+    <li data-on={on || undefined}>
+      {onMark && (
+        <label>
+          <input type="checkbox" checked={marked} aria-label={t("waiting.mark").replace("{key}", item.key)} onChange={(e) => onMark(e.target.checked)} />
+        </label>
+      )}
       <button type="button" aria-current={on || undefined} onClick={onPick} data-mawesi="waiting-item" data-key={item.key}>
         <Face name={name} avatar={person?.avatar_url} ai={!!person?.is_ai} />
         <span>
@@ -58,6 +63,9 @@ const WaitingPage = observer(function WaitingPage() {
   const [tab, setTab] = useState<TTab>("mine");
   const [picked, setPicked] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  /** Lo marcado para aprobar junto, tal como estaba al marcarlo. */
+  const [marks, setMarks] = useState<Record<string, TItem>>({});
+  const [approving, setApproving] = useState(false);
   /** Cuenta lo resuelto: con cada cosa, el foco pasa al título de la siguiente. */
   const [settled, setSettled] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
@@ -76,6 +84,12 @@ const WaitingPage = observer(function WaitingPage() {
   useEffect(() => {
     if (settled) title.current?.focus({ preventScroll: true });
   }, [settled]);
+  // Los avisos los dibuja Plane fuera de esta pantalla: con la marca, en el celular salen encima de los botones (waiting.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-mw-turn", "");
+    return () => root.removeAttribute("data-mw-turn");
+  }, []);
 
   const pick = (key: string) => {
     setPicked(key);
@@ -96,12 +110,24 @@ const WaitingPage = observer(function WaitingPage() {
     setSettled((n) => n + 1);
   };
 
+  const marked = list.flatMap((i) => marks[keyOf(i)] ?? []);
+  const approveMarked = async () => {
+    setApproving(true);
+    const some = await actions.approveMany(marked);
+    setApproving(false);
+    setMarks({});
+    if (some) setSettled((n) => n + 1);
+  };
+
   const { groups, old } = arrange(data?.items ?? [], tab);
   const people = data?.people ?? {};
   const row = (i: TItem) => {
     const key = keyOf(i);
     // En una vencida nadie pide nada: es de la persona que mira.
-    return <Row key={key} item={i} person={people[(i.group === "due" ? me : i.comment?.actor) ?? ""]} on={key === current} onPick={() => pick(key)} />;
+    const person = people[(i.group === "due" ? me : i.comment?.actor) ?? ""];
+    const mark = (on: boolean) => setMarks(({ [key]: _, ...rest }) => (on ? { ...rest, [key]: i } : rest));
+    const canMark = i.group === "review" && !!i.approve && !approving;
+    return <Row key={key} item={i} person={person} on={key === current} onPick={() => pick(key)} marked={key in marks} onMark={canMark ? mark : undefined} />;
   };
   const { mine = 0, free = 0 } = data?.counts ?? {};
 
@@ -148,6 +174,17 @@ const WaitingPage = observer(function WaitingPage() {
                   <summary>{t("waiting.old").replace("{n}", String(old.length))}</summary>
                   <ul>{old.map(row)}</ul>
                 </details>
+              )}
+              {marked.length > 0 && (
+                <div className="mw-turn-marked" role="group" aria-label={t("waiting.marked_group")} data-mawesi="waiting-marked">
+                  <b role="status">{marked.length === 1 ? t("waiting.marked_one") : t("waiting.marked").replace("{n}", String(marked.length))}</b>
+                  <button type="button" className="mw-turn-button" data-main disabled={approving} onClick={() => void approveMarked()}>
+                    {t(approving ? "waiting.approving" : "waiting.approve_marked")}
+                  </button>
+                  <button type="button" className="mw-turn-button" disabled={approving} onClick={() => setMarks({})}>
+                    {t("waiting.unmark")}
+                  </button>
+                </div>
               )}
             </div>
             <section ref={pane} className="mw-turn-pane" aria-label={item?.name ?? t("waiting.pick")} data-mawesi="waiting-pane">

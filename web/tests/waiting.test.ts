@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { noteHtml } from "../ext/lib/note-html.ts";
-import { ago, arrange, inOrder, keyOf, nextOf } from "../ext/waiting/logic.ts";
+import { isPdf } from "../ext/detail/attachments.ts";
+import { ago, arrange, inOrder, keyOf, keyReader, nextOf } from "../ext/waiting/logic.ts";
 import type { TGroup } from "../ext/waiting/logic.ts";
 
 const item = (group: TGroup, id: string, old = false) => ({ group, id, old });
@@ -39,6 +40,26 @@ test("cuándo fue, por día del calendario y en el idioma de la persona", () => 
   assert.equal(at(2026, 2, 9, 23), "ayer"); // hace hora y media, pero fue ayer
   assert.equal(at(2026, 2, 7, 12), "hace 3 días");
   assert.equal(ago(new Date(2026, 2, 9).toISOString(), "en", now), "yesterday");
+});
+
+test("A aprueba y D devuelve, pero solo sueltas", () => {
+  const read = keyReader();
+  const press = (key: string, at: number, more = {}) => read({ key, timeStamp: at, repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+  assert.equal(press("a", 0), "approve");
+  assert.equal(press("a", 400), null); // dos veces seguidas no aprueba la siguiente
+  assert.equal(press("D", 2000), "back"); // con las mayúsculas puestas
+  assert.equal(press("g", 4000), null);
+  assert.equal(press("a", 4600), null); // "g" "a" es un atajo de Plane
+  assert.equal(press("a", 6000, { repeat: true }), null);
+  assert.equal(press("a", 8000, { ctrlKey: true }), null);
+  assert.equal(press("Shift", 9500), null); // una tecla que no escribe no cuenta
+  assert.equal(press("a", 9900), "approve");
+});
+
+test("qué archivo es un PDF", () => {
+  const file = (name: string, type?: string) => ({ attributes: { name, type } });
+  assert.ok(isPdf(file("Prueba.PDF")) && isPdf(file("sin extensión", "application/pdf")));
+  assert.ok(!isPdf(file("pdf.html", "text/html")));
 });
 
 test("lo que se escribe llega como texto, un párrafo por renglón", () => {

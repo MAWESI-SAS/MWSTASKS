@@ -216,6 +216,9 @@ tarea. Está en los dos diseños; en el nuevo, además, la banda dice cuántas e
 - Las acciones (`waiting/use-actions.ts`) usan los servicios de Plane (`IssueService`, `IssueCommentService`) y no sus stores, que esperan tener la tarea cargada. Antes de cambiar el estado o los responsables se comprueba que la tarea siga igual, también su último comentario: si llegó uno nuevo, se avisa y no se aprueba lo que nadie leyó. "Devolver" comenta primero y después cambia el estado; si el servidor frena el cambio, borra el comentario.
 - Un aviso con "Deshacer" va siempre por `ui/undo-toast.ts`: Plane no cierra el aviso al usar su botón, y un segundo clic repetiría los pedidos.
 - El comentario se muestra con `LiteTextEditor` de Plane en solo lectura, uno a la vez: cada uno es un editor entero.
+- Los archivos de la tarea (`waiting/files.tsx`) se ven en "Para aprobar" y en "Sin dueño", con la lista que ya da Plane. Uno abierto a la vez: el más nuevo que se pueda ver. Plane manda los PDF como descarga (no están en `INLINE_SAFE_MIME_TYPES`) y no se cambia: la pantalla trae el archivo y lo muestra con el tipo `application/pdf` puesto a mano, para que nada con nombre de PDF se abra como página. Si el navegador no muestra PDF o pesa más de 25 MB, se ofrece la descarga.
+- Teclas: A aprueba y D devuelve (`keyReader` en `logic.ts`). No hacen nada hasta que el comentario se ve, al escribir, con una ventana abierta, ni dentro del segundo que sigue a otra letra: Plane usa secuencias ("g" y "a" lleva a otra pantalla).
+- Aprobar varias: se aprueba lo marcado tal como estaba al marcarlo. Lo que cambió desde entonces, o lo que el servidor frena, no se aprueba y el aviso dice cuáles son. Van de a una, para no cargar el servidor.
 - E2E `web/e2e/waiting.py`.
 
 ## Backend

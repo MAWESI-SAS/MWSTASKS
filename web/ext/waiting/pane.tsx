@@ -13,10 +13,12 @@ import { useT } from "../i18n";
 import type { TKey } from "../i18n";
 import { Input, TextArea, renderFormattedDate, renderFormattedPayloadDate, useTranslation } from "../plane";
 import { Face } from "../ui/face";
+import { Files } from "./files";
 import { ago } from "./logic";
 import { waitingService } from "./service";
 import type { TItem } from "./service";
 import type { TActions } from "./use-actions";
+import { useDecisionKeys } from "./use-decision-keys";
 
 const Comment = lazy(() => import("./comment"));
 
@@ -34,13 +36,17 @@ type Props = {
   titleRef: Ref<HTMLHeadingElement>;
 };
 
-const Said = ({ ws, item }: { ws: string; item: TItem }) => {
-  const t = useT();
-  const id = item.comment?.id ?? "";
-  const { data, error, mutate } = useSWR(["mawesi-waiting-comment", id], () => waitingService.comment(ws, item, id), {
+const useSaid = (ws: string, item: TItem) => {
+  const id = item.comment?.id;
+  return useSWR(id ? ["mawesi-waiting-comment", id] : null, () => waitingService.comment(ws, item, id ?? ""), {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   });
+};
+
+const Said = ({ ws, item, said }: { ws: string; item: TItem; said: ReturnType<typeof useSaid> }) => {
+  const t = useT();
+  const { data, error, mutate } = said;
   if (error)
     return (
       <p role="alert">
@@ -53,7 +59,7 @@ const Said = ({ ws, item }: { ws: string; item: TItem }) => {
   if (data === undefined) return <div className="mw-turn-wait" />;
   return (
     <Suspense fallback={<div className="mw-turn-wait" />}>
-      <Comment ws={ws} projectId={item.project_id} id={id} html={data} />
+      <Comment ws={ws} projectId={item.project_id} id={item.comment?.id ?? ""} html={data} />
     </Suspense>
   );
 };
@@ -70,6 +76,8 @@ export const Pane = ({ ws, me, item, people, actions, draft, onDraft, onDone, ti
   const who = item.comment?.actor ? people[item.comment.actor] : undefined;
   const name = who?.name ?? t("waiting.someone");
   const today = renderFormattedPayloadDate(new Date()) ?? "";
+  const said = useSaid(ws, item);
+  const decides = item.group === "review";
 
   // Al abrir un formulario, el cursor va al campo. La respuesta ya está abierta al llegar: ahí no se mueve nada.
   const first = useRef(true);
@@ -103,14 +111,21 @@ export const Pane = ({ ws, me, item, people, actions, draft, onDraft, onDone, ti
     setError("");
   };
 
+  const approve = () => void act(() => actions.approve(item));
+  const back = () => setMode("back");
+  // Con el teclado no se decide sobre lo que todavía no se ve.
+  const ready = decides && !mode && !saving && (!item.comment || said.data !== undefined);
+  useDecisionKeys(ready ? { approve: item.approve ? approve : undefined, back: item.send_back ? back : undefined } : null);
+
   const open = (
     <Link to={`/${ws}/browse/${item.key}/`} className="mw-turn-button">
       {t("waiting.open")}
     </Link>
   );
-  const button = (label: TKey, onClick: () => void, main = false) => (
-    <button type="button" className="mw-turn-button" data-main={main || undefined} disabled={saving} onClick={onClick}>
+  const button = (label: TKey, onClick: () => void, main = false, key?: string) => (
+    <button type="button" className="mw-turn-button" data-main={main || undefined} disabled={saving} onClick={onClick} aria-keyshortcuts={key}>
       {t(label)}
+      {key && <kbd aria-hidden="true">{key}</kbd>}
     </button>
   );
 
@@ -133,17 +148,18 @@ export const Pane = ({ ws, me, item, people, actions, draft, onDraft, onDone, ti
               <header>
                 <b>{item.comment.actor === me ? t("home.you") : name}</b> <time dateTime={item.comment.created_at}>{ago(item.comment.created_at, currentLocale)}</time>
               </header>
-              <Said key={item.comment.id} ws={ws} item={item} />
+              <Said key={item.comment.id} ws={ws} item={item} said={said} />
             </div>
           </article>
         ) : (
           <p className="mw-turn-quiet">{t("waiting.no_comment")}</p>
         )}
+        {(decides || item.group === "free") && <Files ws={ws} item={item} />}
       </div>
       <div className="mw-turn-do">
         <p className="mw-turn-quiet">
           {t(`waiting.why_${item.group}`).replace("{state}", item.state)}
-          {item.group === "review" && !item.approve && ` ${t("waiting.no_approve")}`}
+          {decides && !item.approve && ` ${t("waiting.no_approve")}`}
         </p>
         {mode ? (
           <form onSubmit={submit} noValidate>
@@ -167,8 +183,8 @@ export const Pane = ({ ws, me, item, people, actions, draft, onDraft, onDone, ti
           </form>
         ) : (
           <div className="mw-turn-buttons">
-            {item.group === "review" && item.approve && button("waiting.approve", () => void act(() => actions.approve(item)), true)}
-            {item.group === "review" && item.send_back && button("waiting.send_back", () => setMode("back"))}
+            {decides && item.approve && button("waiting.approve", approve, true, "A")}
+            {decides && item.send_back && button("waiting.send_back", back, false, "D")}
             {item.group === "due" && button("waiting.date", () => setMode("date"), true)}
             {item.group === "free" && button("waiting.take", () => void act(() => actions.take(item, me)), true)}
             {open}

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { API_BASE_URL, APIService } from "../plane";
+import type { TFile } from "../detail/attachments";
 import type { TPerson } from "../design/trip-service";
 import type { TGroup } from "./logic";
 
@@ -26,6 +27,7 @@ export type TItem = {
   approve: TState | null;
   send_back: TState | null;
 };
+export type TAttached = TFile & { id: string; asset_url: string; created_at: string; size: number };
 export type TCounts = { mine: number; free: number };
 export type TWaiting = { counts: TCounts; items: TItem[]; people: Record<string, TPerson> };
 
@@ -48,6 +50,12 @@ class WaitingService extends APIService {
   async comment(ws: string, item: TItem, id: string): Promise<string> {
     const r = await this.get(`/api/workspaces/${ws}/projects/${item.project_id}/issues/${item.id}/comments/${id}/`);
     return r?.data?.comment_html ?? "";
+  }
+
+  /** Los archivos de la tarea, lo más nuevo primero. También los da Plane, con sus permisos. */
+  async files(ws: string, item: TItem): Promise<TAttached[]> {
+    const r = await this.get(`/api/assets/v2/workspaces/${ws}/projects/${item.project_id}/issues/${item.id}/attachments/`);
+    return ((r?.data ?? []) as TAttached[]).sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 }
 

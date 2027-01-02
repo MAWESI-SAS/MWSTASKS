@@ -916,6 +916,7 @@
   }
   @media (max-width: 1000px) {
     --mw-gap: 16px;
+    --mw-nav-height: 58px;
     .mw-search {
       flex: 0 0 36px;
     }
@@ -957,7 +958,7 @@
       line-height: 18px;
     }
     .mw-band + div {
-      padding-bottom: calc(58px + env(safe-area-inset-bottom));
+      padding-bottom: calc(var(--mw-nav-height) + env(safe-area-inset-bottom));
     }
   }
   /* Con el cronómetro prendido la banda tiene un control más y no puede empujar afuera el botón para volver:
